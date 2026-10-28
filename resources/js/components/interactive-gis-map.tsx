@@ -48,6 +48,11 @@ interface LeafletMapInstance {
             duration?: number;
         },
     ) => void;
+    panTo: (
+        latlng: [number, number],
+        options?: { animate?: boolean; duration?: number },
+    ) => void;
+    getZoom: () => number;
     on: (
         event: string,
         handler: (e: { latlng: { lat: number; lng: number } }) => void,
@@ -55,6 +60,8 @@ interface LeafletMapInstance {
     off: (event: string) => void;
     remove: () => void;
     invalidateSize: (options?: { animate?: boolean }) => void;
+    createPane: (name: string, container?: HTMLElement) => HTMLElement;
+    getPane: (name: string) => HTMLElement | undefined;
 }
 
 interface LeafletLayerGroup {
@@ -214,7 +221,21 @@ export default function InteractiveGisMap({
             wheelPxPerZoomLevel: 180,
             wheelDebounceTime: 60,
             zoomAnimation: true,
+            preferCanvas: true,
         });
+
+        // Layering Custom Panes:
+        // zIndex 410: LSD & LP2B (Poligon Lahan Pertanian / Land-use)
+        // zIndex 430: Batas Desa (Batas administrasi desa)
+        // zIndex 450: Batas Kecamatan (Selalu di paling atas agar garis batas kecamatan tidak pernah tertutup oleh layer sawah)
+        const landUsePane = map.createPane('landUsePane');
+        landUsePane.style.zIndex = '410';
+
+        const desaPane = map.createPane('desaPane');
+        desaPane.style.zIndex = '430';
+
+        const kecamatanPane = map.createPane('kecamatanPane');
+        kecamatanPane.style.zIndex = '450';
 
         const layersGroup = L.layerGroup().addTo(map);
         const markerGroup = L.layerGroup().addTo(map);
@@ -433,128 +454,13 @@ export default function InteractiveGisMap({
 
         const isSatelliteBg = basemap === 'satellite' || basemap === 'hybrid';
 
-        // 1. Batas Kecamatan Layer
-        if (showKecamatan && kecamatanGeoJson) {
-            L.geoJSON(kecamatanGeoJson, {
-                style: (feature: GeoJsonFeature) => {
-                    const nmkec = String(
-                        feature?.properties?.nmkec ?? '',
-                    ).toUpperCase();
-                    const isSelected =
-                        selectedKecamatan !== 'ALL' &&
-                        nmkec === selectedKecamatan.toUpperCase();
-
-                    return {
-                        color: isSelected
-                            ? '#FBBC05'
-                            : isSatelliteBg
-                              ? '#FDD663'
-                              : '#3C4043',
-                        weight: isSelected ? 3.5 : 1.8,
-                        dashArray: isSelected ? undefined : '5, 4',
-                        fillColor: isSelected ? '#FBBC05' : '#F8F9FA',
-                        fillOpacity: isSelected ? 0.2 : 0.03,
-                    };
-                },
-                onEachFeature: (
-                    feature: GeoJsonFeature,
-                    layer: {
-                        bindPopup: (html: string) => void;
-                        on: (
-                            ev: string,
-                            cb: (e: {
-                                latlng: { lat: number; lng: number };
-                            }) => void,
-                        ) => void;
-                    },
-                ) => {
-                    const nmkec = String(
-                        feature?.properties?.nmkec ?? 'Kecamatan',
-                    );
-                    const idkec = String(feature?.properties?.idkec ?? '-');
-                    layer.bindPopup(
-                        `<div style="font-family: Roboto, sans-serif; min-width: 180px;">
-                            <div style="font-size: 11px; font-weight: 600; color: #5F6368; text-transform: uppercase;">Batas Administrasi Kecamatan</div>
-                            <div style="font-size: 15px; font-weight: 700; color: #202124; margin-top: 2px;">KEC. ${nmkec}</div>
-                            <div style="font-size: 12px; color: #3C4043; margin-top: 4px; font-family: 'JetBrains Mono', monospace;">Kode BPS: ${idkec}</div>
-                        </div>`,
-                    );
-                    layer.on('click', (e) => {
-                        if (onSelectCoordRef.current) {
-                            onSelectCoordRef.current(
-                                Number(e.latlng.lat.toFixed(6)),
-                                Number(e.latlng.lng.toFixed(6)),
-                            );
-                        }
-                    });
-                },
-            }).addTo(group);
-        }
-
-        // 2. Batas Desa Layer
-        if (showDesa && desaGeoJson) {
-            const desaFeatures =
-                selectedKecamatan !== 'ALL'
-                    ? {
-                          type: 'FeatureCollection',
-                          features: desaGeoJson.features.filter(
-                              (f) =>
-                                  String(
-                                      f.properties?.KECAMATAN ?? '',
-                                  ).toUpperCase() ===
-                                  selectedKecamatan.toUpperCase(),
-                          ),
-                      }
-                    : desaGeoJson;
-
-            L.geoJSON(desaFeatures, {
-                style: () => ({
-                    color: '#00BCD4',
-                    weight: 1.2,
-                    fillColor: '#00BCD4',
-                    fillOpacity: 0.06,
-                }),
-                onEachFeature: (
-                    feature: GeoJsonFeature,
-                    layer: {
-                        bindPopup: (html: string) => void;
-                        on: (
-                            ev: string,
-                            cb: (e: {
-                                latlng: { lat: number; lng: number };
-                            }) => void,
-                        ) => void;
-                    },
-                ) => {
-                    const desa = String(feature?.properties?.DESA ?? '-');
-                    const kec = String(feature?.properties?.KECAMATAN ?? '-');
-                    const luas = String(feature?.properties?.Luas_Ha ?? '-');
-                    layer.bindPopup(
-                        `<div style="font-family: Roboto, sans-serif; min-width: 190px;">
-                            <div style="font-size: 11px; font-weight: 600; color: #00BCD4; text-transform: uppercase;">Wilayah Desa</div>
-                            <div style="font-size: 15px; font-weight: 700; color: #202124; margin-top: 2px;">Desa ${desa}</div>
-                            <div style="font-size: 12px; color: #3C4043;">Kecamatan ${kec}</div>
-                            <div style="font-size: 12px; color: #5F6368; margin-top: 4px; font-family: 'JetBrains Mono', monospace;">Luas: ${luas} Ha</div>
-                        </div>`,
-                    );
-                    layer.on('click', (e) => {
-                        if (onSelectCoordRef.current) {
-                            onSelectCoordRef.current(
-                                Number(e.latlng.lat.toFixed(6)),
-                                Number(e.latlng.lng.toFixed(6)),
-                            );
-                        }
-                    });
-                },
-            }).addTo(group);
-        }
-
-        // 3. LSD Layer (Lahan Sawah yang Dilindungi - Material AI Primary Blue #4285F4)
+        // 1. LSD Layer (Lahan Sawah yang Dilindungi - Material AI Primary Blue #4285F4)
         if (showLsd && filteredLsdGeoJson) {
             L.geoJSON(filteredLsdGeoJson, {
+                pane: 'landUsePane',
                 style: () => ({
                     color: '#4285F4',
-                    weight: 2,
+                    weight: 1.8,
                     fillColor: '#4285F4',
                     fillOpacity: isSatelliteBg ? 0.48 : 0.35,
                 }),
@@ -608,12 +514,13 @@ export default function InteractiveGisMap({
             }).addTo(group);
         }
 
-        // 4. LP2B Layer (Lahan Pertanian Pangan Berkelanjutan - Material AI Supporting Green #34A853)
+        // 2. LP2B Layer (Lahan Pertanian Pangan Berkelanjutan - Material AI Supporting Green #34A853)
         if (showLp2b && filteredLp2bGeoJson) {
             L.geoJSON(filteredLp2bGeoJson, {
+                pane: 'landUsePane',
                 style: () => ({
                     color: '#34A853',
-                    weight: 2.2,
+                    weight: 2,
                     fillColor: '#34A853',
                     fillOpacity: isSatelliteBg ? 0.55 : 0.45,
                 }),
@@ -653,6 +560,126 @@ export default function InteractiveGisMap({
                             <div style="font-size: 14px; font-weight: 700; color: #202124; margin-top: 6px;">Lahan Pertanian Pangan Berkelanjutan</div>
                             <div style="font-size: 12px; color: #3C4043; margin-top: 2px;">Desa ${desa}, Kec. ${kec}</div>
                             <div style="font-size: 12px; color: #5F6368; margin-top: 4px; font-family: 'JetBrains Mono', monospace;">Estimasi Luas: ${luas} Ha</div>
+                        </div>`,
+                    );
+                    layer.on('click', (e) => {
+                        if (onSelectCoordRef.current) {
+                            onSelectCoordRef.current(
+                                Number(e.latlng.lat.toFixed(6)),
+                                Number(e.latlng.lng.toFixed(6)),
+                            );
+                        }
+                    });
+                },
+            }).addTo(group);
+        }
+
+        // 3. Batas Desa Layer (Rendered in desaPane, above landUsePane)
+        if (showDesa && desaGeoJson) {
+            const desaFeatures =
+                selectedKecamatan !== 'ALL'
+                    ? {
+                          type: 'FeatureCollection',
+                          features: desaGeoJson.features.filter(
+                              (f) =>
+                                  String(
+                                      f.properties?.KECAMATAN ?? '',
+                                  ).toUpperCase() ===
+                                  selectedKecamatan.toUpperCase(),
+                          ),
+                      }
+                    : desaGeoJson;
+
+            L.geoJSON(desaFeatures, {
+                pane: 'desaPane',
+                interactive: !showLsd && !showLp2b,
+                style: () => ({
+                    color: '#00BCD4',
+                    weight: 1.5,
+                    fillColor: '#00BCD4',
+                    fillOpacity: showLsd || showLp2b ? 0 : 0.05,
+                }),
+                onEachFeature: (
+                    feature: GeoJsonFeature,
+                    layer: {
+                        bindPopup: (html: string) => void;
+                        on: (
+                            ev: string,
+                            cb: (e: {
+                                latlng: { lat: number; lng: number };
+                            }) => void,
+                        ) => void;
+                    },
+                ) => {
+                    const desa = String(feature?.properties?.DESA ?? '-');
+                    const kec = String(feature?.properties?.KECAMATAN ?? '-');
+                    const luas = String(feature?.properties?.Luas_Ha ?? '-');
+                    layer.bindPopup(
+                        `<div style="font-family: Roboto, sans-serif; min-width: 190px;">
+                            <div style="font-size: 11px; font-weight: 600; color: #00BCD4; text-transform: uppercase;">Wilayah Desa</div>
+                            <div style="font-size: 15px; font-weight: 700; color: #202124; margin-top: 2px;">Desa ${desa}</div>
+                            <div style="font-size: 12px; color: #3C4043;">Kecamatan ${kec}</div>
+                            <div style="font-size: 12px; color: #5F6368; margin-top: 4px; font-family: 'JetBrains Mono', monospace;">Luas: ${luas} Ha</div>
+                        </div>`,
+                    );
+                    layer.on('click', (e) => {
+                        if (onSelectCoordRef.current) {
+                            onSelectCoordRef.current(
+                                Number(e.latlng.lat.toFixed(6)),
+                                Number(e.latlng.lng.toFixed(6)),
+                            );
+                        }
+                    });
+                },
+            }).addTo(group);
+        }
+
+        // 4. Batas Kecamatan Layer (Rendered in kecamatanPane, always on top of all layers)
+        if (showKecamatan && kecamatanGeoJson) {
+            L.geoJSON(kecamatanGeoJson, {
+                pane: 'kecamatanPane',
+                interactive: !showLsd && !showLp2b,
+                style: (feature: GeoJsonFeature) => {
+                    const nmkec = String(
+                        feature?.properties?.nmkec ?? '',
+                    ).toUpperCase();
+                    const isSelected =
+                        selectedKecamatan !== 'ALL' &&
+                        nmkec === selectedKecamatan.toUpperCase();
+
+                    return {
+                        color: isSelected
+                            ? '#FBBC05'
+                            : isSatelliteBg
+                              ? '#FDD663'
+                              : '#3C4043',
+                        weight: isSelected ? 3.8 : 2.2,
+                        dashArray: isSelected ? undefined : '6, 5',
+                        fillColor: isSelected ? '#FBBC05' : 'transparent',
+                        fillOpacity: isSelected ? 0.15 : 0,
+                    };
+                },
+                onEachFeature: (
+                    feature: GeoJsonFeature,
+                    layer: {
+                        bindPopup: (html: string) => void;
+                        on: (
+                            ev: string,
+                            cb: (e: {
+                                latlng: { lat: number; lng: number };
+                            }) => void,
+                        ) => void;
+                    },
+                ) => {
+                    const nmkec = String(
+                        feature?.properties?.nmkec ?? 'Kecamatan',
+                    );
+                    const idkec = String(feature?.properties?.idkec ?? '-');
+                    layer.bindPopup(
+                        `<div style="font-family: Roboto, sans-serif; min-width: 180px;">
+                            <div style="font-size: 11px; font-weight: 600; color: #5F6368; text-transform: uppercase;">Batas Administrasi Kecamatan</div>
+                            <div style="font-size: 15px; font-weight: 700; color: #202124; margin-top: 2px;">KEC. ${nmkec}</div>
+                            <div style="font-size: 12px; color: #3C4043; margin-top: 4px; font-family: 'JetBrains Mono', monospace;">Kode BPS: ${idkec}</div>
                         </div>`,
                     );
                     layer.on('click', (e) => {
@@ -767,10 +794,24 @@ export default function InteractiveGisMap({
             .openPopup();
 
         if (mapInstanceRef.current) {
-            mapInstanceRef.current.flyTo([latitude, longitude], 13.5, {
-                animate: true,
-                duration: 1,
-            });
+            const currentZoom =
+                typeof mapInstanceRef.current.getZoom === 'function'
+                    ? mapInstanceRef.current.getZoom()
+                    : 13.5;
+
+            // Jika pengguna sudah melakukan zoom in (zoom >= 13.5), pertahankan zoom level saat ini (jangan zoom out)
+            if (currentZoom >= 13.5) {
+                mapInstanceRef.current.panTo([latitude, longitude], {
+                    animate: true,
+                    duration: 0.4,
+                });
+            } else {
+                // Hanya perbesar jika posisi peta sebelumnya masih dalam overview jauh
+                mapInstanceRef.current.flyTo([latitude, longitude], 13.5, {
+                    animate: true,
+                    duration: 0.8,
+                });
+            }
             setActiveView('indramayu');
         }
     }, [checkedCoordinate, checkSummaryHtml, leafletReady]);

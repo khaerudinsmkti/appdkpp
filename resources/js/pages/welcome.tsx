@@ -94,6 +94,9 @@ const DEFAULT_INDRAMAYU_KECAMATAN = [
     'WIDASARI',
 ];
 
+// In-memory client cache for fetched GeoJSON layers to ensure 0ms instant layer toggling
+const geoJsonClientCache = new Map<string, GeoJsonFeatureCollection>();
+
 interface WelcomeProps {
     canRegister?: boolean;
     spatialMaps?: SpatialMapItem[];
@@ -128,6 +131,8 @@ export default function Welcome({
         useState<GeoJsonFeatureCollection | null>(null);
     const [lsdGeoJson, setLsdGeoJson] =
         useState<GeoJsonFeatureCollection | null>(null);
+    const [loadingLp2b, setLoadingLp2b] = useState<boolean>(false);
+    const [loadingLsd, setLoadingLsd] = useState<boolean>(false);
 
     // Coordinate Checker states
     const [latitudeInput, setLatitudeInput] = useState<string>('-6.494500');
@@ -199,39 +204,89 @@ export default function Welcome({
         };
     }, []);
 
-    // Load Combined per-Kecamatan LP2B GeoJSON for selected year
+    // Load Combined per-Kecamatan LP2B GeoJSON for selected year & kecamatan (Lazy: only when layer is enabled)
     useEffect(() => {
+        if (!showLp2b) {
+            return;
+        }
+
+        const cacheKey = `LP2B_${selectedYear}_${selectedKecamatan}`;
+        const cached = geoJsonClientCache.get(cacheKey);
+        if (cached) {
+            setLp2bGeoJson(cached);
+            return;
+        }
+
         let cancelled = false;
-        fetch(`/peta/combined/LP2B/${selectedYear}/geojson`)
+        setLoadingLp2b(true);
+
+        const url =
+            selectedKecamatan && selectedKecamatan !== 'ALL'
+                ? `/peta/combined/LP2B/${selectedYear}/geojson?kecamatan=${encodeURIComponent(selectedKecamatan)}`
+                : `/peta/combined/LP2B/${selectedYear}/geojson`;
+
+        fetch(url)
             .then((res) => (res.ok ? res.json() : null))
             .then((data: GeoJsonFeatureCollection | null) => {
                 if (!cancelled && data) {
+                    geoJsonClientCache.set(cacheKey, data);
                     setLp2bGeoJson(data);
                 }
             })
-            .catch(() => {});
+            .catch(() => {})
+            .finally(() => {
+                if (!cancelled) {
+                    setLoadingLp2b(false);
+                }
+            });
 
         return () => {
             cancelled = true;
+            setLoadingLp2b(false);
         };
-    }, [selectedYear]);
+    }, [showLp2b, selectedYear, selectedKecamatan]);
 
-    // Load Combined per-Kecamatan LSD GeoJSON for selected year
+    // Load Combined per-Kecamatan LSD GeoJSON for selected year & kecamatan (Lazy: only when layer is enabled)
     useEffect(() => {
+        if (!showLsd) {
+            return;
+        }
+
+        const cacheKey = `LSD_${selectedYear}_${selectedKecamatan}`;
+        const cached = geoJsonClientCache.get(cacheKey);
+        if (cached) {
+            setLsdGeoJson(cached);
+            return;
+        }
+
         let cancelled = false;
-        fetch(`/peta/combined/LSD/${selectedYear}/geojson`)
+        setLoadingLsd(true);
+
+        const url =
+            selectedKecamatan && selectedKecamatan !== 'ALL'
+                ? `/peta/combined/LSD/${selectedYear}/geojson?kecamatan=${encodeURIComponent(selectedKecamatan)}`
+                : `/peta/combined/LSD/${selectedYear}/geojson`;
+
+        fetch(url)
             .then((res) => (res.ok ? res.json() : null))
             .then((data: GeoJsonFeatureCollection | null) => {
                 if (!cancelled && data) {
+                    geoJsonClientCache.set(cacheKey, data);
                     setLsdGeoJson(data);
                 }
             })
-            .catch(() => {});
+            .catch(() => {})
+            .finally(() => {
+                if (!cancelled) {
+                    setLoadingLsd(false);
+                }
+            });
 
         return () => {
             cancelled = true;
+            setLoadingLsd(false);
         };
-    }, [selectedYear]);
+    }, [showLsd, selectedYear, selectedKecamatan]);
 
     // Extract sorted Kecamatan list from GeoJSON or fallback
     const kecamatanOptions = useMemo(() => {
@@ -618,7 +673,11 @@ export default function Welcome({
                                             : 'border-border bg-secondary text-muted-foreground'
                                     }`}
                                 >
-                                    <span className="size-2.5 rounded-full bg-[#34A853]" />
+                                    {loadingLp2b ? (
+                                        <Spinner className="size-3 text-[#34A853]" />
+                                    ) : (
+                                        <span className="size-2.5 rounded-full bg-[#34A853]" />
+                                    )}
                                     Layer LP2B
                                     <span className="font-mono text-[10px] opacity-80">
                                         ({activeLp2bMaps.length} Kec ·{' '}
@@ -635,7 +694,11 @@ export default function Welcome({
                                             : 'border-border bg-secondary text-muted-foreground'
                                     }`}
                                 >
-                                    <span className="size-2.5 rounded-full bg-primary" />
+                                    {loadingLsd ? (
+                                        <Spinner className="size-3 text-primary" />
+                                    ) : (
+                                        <span className="size-2.5 rounded-full bg-primary" />
+                                    )}
                                     Layer LSD
                                     <span className="font-mono text-[10px] opacity-80">
                                         ({activeLsdMaps.length} Kec ·{' '}

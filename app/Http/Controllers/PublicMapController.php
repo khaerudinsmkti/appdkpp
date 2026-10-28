@@ -108,13 +108,42 @@ class PublicMapController extends Controller
     /**
      * Serve the combined GeoJSON across all active Kecamatan for a given type (LP2B / LSD) and year.
      */
-    public function combinedGeoJson(Request $request, string $type, int $year): JsonResponse
+    public function combinedGeoJson(Request $request, string $type, int $year): \Illuminate\Http\Response|JsonResponse
     {
         $kecamatan = $request->query('kecamatan');
+        $normalizedKec = is_string($kecamatan) && strtoupper(trim($kecamatan)) !== 'ALL'
+            ? strtoupper(trim($kecamatan))
+            : null;
+
+        $cachedFilePath = $this->spatialService->getOrGenerateCombinedGeoJsonFile(
+            type: $type,
+            year: $year,
+            kecamatan: $normalizedKec,
+        );
+
+        if ($cachedFilePath && File::exists($cachedFilePath)) {
+            $content = File::get($cachedFilePath);
+
+            $acceptEncoding = $request->header('Accept-Encoding', '');
+            if (str_contains($acceptEncoding, 'gzip') && function_exists('gzencode')) {
+                return response(gzencode($content, 6), 200, [
+                    'Content-Type' => 'application/geo+json; charset=utf-8',
+                    'Content-Encoding' => 'gzip',
+                    'Vary' => 'Accept-Encoding',
+                    'Cache-Control' => 'public, max-age=1800',
+                ]);
+            }
+
+            return response($content, 200, [
+                'Content-Type' => 'application/geo+json; charset=utf-8',
+                'Cache-Control' => 'public, max-age=1800',
+            ]);
+        }
+
         $combined = $this->spatialService->loadCombinedGeoJson(
             type: $type,
             year: $year,
-            kecamatan: is_string($kecamatan) ? $kecamatan : null,
+            kecamatan: $normalizedKec,
         );
 
         return response()->json($combined);

@@ -1,15 +1,5 @@
 import { Link } from '@inertiajs/react';
-import {
-    Globe,
-    Layers,
-    LayoutGrid,
-    Map,
-    MapPinned,
-    Palette,
-    ShieldCheck,
-    Sprout,
-    UserCog,
-} from 'lucide-react';
+import { Globe, Layers, LayoutGrid, Map } from 'lucide-react';
 import AppLogo from '@/components/app-logo';
 import { NavFooter } from '@/components/nav-footer';
 import { NavMain } from '@/components/nav-main';
@@ -24,9 +14,6 @@ import {
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
 import { dashboard, home } from '@/routes';
-import { edit as editAppearance } from '@/routes/appearance';
-import { edit as editProfile } from '@/routes/profile';
-import { edit as editSecurity } from '@/routes/security';
 import { index as spatialMapsIndex } from '@/routes/spatial-maps';
 import type { NavItem } from '@/types';
 
@@ -40,31 +27,6 @@ const mainNavItems: NavItem[] = [
         title: 'Kelola LP2B & LSD',
         href: spatialMapsIndex(),
         icon: Layers,
-    },
-    {
-        title: 'Peta Kawasan LP2B',
-        href: spatialMapsIndex({ query: { type: 'LP2B' } }),
-        icon: Sprout,
-    },
-    {
-        title: 'Peta Kawasan LSD',
-        href: spatialMapsIndex({ query: { type: 'LSD' } }),
-        icon: MapPinned,
-    },
-    {
-        title: 'Profile',
-        href: editProfile(),
-        icon: UserCog,
-    },
-    {
-        title: 'Security',
-        href: editSecurity(),
-        icon: ShieldCheck,
-    },
-    {
-        title: 'Appearance',
-        href: editAppearance(),
-        icon: Palette,
     },
 ];
 

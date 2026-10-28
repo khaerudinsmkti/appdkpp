@@ -760,6 +760,8 @@ class GeoJsonSpatialService
      */
     public function loadCombinedGeoJson(string $type, int $year, ?string $kecamatan = null): array
     {
+        ini_set('memory_limit', '512M');
+
         $this->ensureDefaultMapsExist();
 
         $normalizedType = strtoupper(trim($type));
@@ -826,6 +828,49 @@ class GeoJsonSpatialService
             'type' => 'FeatureCollection',
             'features' => $mergedFeatures,
         ];
+    }
+
+    /**
+     * Get or build a cached combined GeoJSON file on disk for fast, zero-memory streaming.
+     */
+    public function getOrGenerateCombinedGeoJsonFile(string $type, int $year, ?string $kecamatan = null): ?string
+    {
+        ini_set('memory_limit', '512M');
+
+        $normalizedType = strtoupper(trim($type));
+        $normalizedKec = $kecamatan && strtoupper(trim($kecamatan)) !== 'ALL'
+            ? strtoupper(trim($kecamatan))
+            : null;
+
+        $slugKec = $normalizedKec ? Str::slug($normalizedKec) : 'all';
+        $relativeCachePath = "spatial-maps/cache_combined_{$normalizedType}_{$year}_{$slugKec}.geojson";
+
+        if (Storage::disk('public')->exists($relativeCachePath)) {
+            return Storage::disk('public')->path($relativeCachePath);
+        }
+
+        $combined = $this->loadCombinedGeoJson($type, $year, $kecamatan);
+        $encoded = json_encode($combined, JSON_UNESCAPED_SLASHES);
+
+        Storage::disk('public')->put($relativeCachePath, is_string($encoded) ? $encoded : '{}');
+
+        return Storage::disk('public')->path($relativeCachePath);
+    }
+
+    /**
+     * Clear cached combined GeoJSON files on disk.
+     */
+    public function clearCombinedGeoJsonCache(?string $type = null): void
+    {
+        $prefix = $type ? 'cache_combined_'.strtoupper(trim($type)) : 'cache_combined_';
+        $files = Storage::disk('public')->files('spatial-maps');
+
+        foreach ($files as $file) {
+            $filename = basename($file);
+            if (str_starts_with($filename, $prefix)) {
+                Storage::disk('public')->delete($file);
+            }
+        }
     }
 
     /**

@@ -192,6 +192,8 @@ class SpatialMapController extends Controller
                 'uploaded_by' => $request->user()?->id,
             ]);
 
+            $this->spatialService->clearCombinedGeoJsonCache($type);
+
             $formatNote = $sourceFormat !== 'GEOJSON'
                 ? " (dikonversi otomatis dari {$sourceFormat} ke GeoJSON)"
                 : '';
@@ -360,6 +362,8 @@ class SpatialMapController extends Controller
             'uploaded_by' => $request->user()?->id,
         ]);
 
+        $this->spatialService->clearCombinedGeoJsonCache($type);
+
         $formatNote = $analysis['source_format'] !== 'GEOJSON'
             ? " (dikonversi otomatis dari {$analysis['source_format']} ke GeoJSON)"
             : '';
@@ -424,6 +428,8 @@ class SpatialMapController extends Controller
             'is_active' => ! $spatialMap->is_active,
         ]);
 
+        $this->spatialService->clearCombinedGeoJsonCache($spatialMap->type);
+
         $statusLabel = $spatialMap->is_active ? 'diaktifkan' : 'dinonaktifkan';
 
         Inertia::flash('toast', [
@@ -440,12 +446,15 @@ class SpatialMapController extends Controller
     public function destroy(SpatialMap $spatialMap): RedirectResponse
     {
         $name = $spatialMap->name;
+        $type = $spatialMap->type;
 
         if (Storage::disk('public')->exists($spatialMap->file_path)) {
             Storage::disk('public')->delete($spatialMap->file_path);
         }
 
         $spatialMap->delete();
+
+        $this->spatialService->clearCombinedGeoJsonCache($type);
 
         Inertia::flash('toast', [
             'type' => 'success',

@@ -2,6 +2,10 @@ import { Head, router, useForm } from '@inertiajs/react';
 import {
     Calendar,
     CheckCircle2,
+    ChevronLeft,
+    ChevronRight,
+    ChevronsLeft,
+    ChevronsRight,
     Download,
     Eye,
     FileCode2,
@@ -118,6 +122,8 @@ export default function AdminSpatialMapsIndex({
     );
     const [filterYear, setFilterYear] = useState<string>('ALL');
     const [filterKecamatan, setFilterKecamatan] = useState<string>('ALL');
+    const [pageSize, setPageSize] = useState<number>(6);
+    const [currentPage, setCurrentPage] = useState<number>(1);
     const [selectedPreviewMapId, setSelectedPreviewMapId] = useState<
         number | null
     >(() => spatialMaps[0]?.id ?? null);
@@ -265,6 +271,46 @@ export default function AdminSpatialMapsIndex({
         });
     }, [spatialMaps, filterType, filterYear, filterKecamatan]);
 
+    useEffect(() => {
+        setCurrentPage(1);
+    }, [filterType, filterYear, filterKecamatan, pageSize]);
+
+    const totalPages = Math.max(1, Math.ceil(filteredMaps.length / pageSize));
+    const safeCurrentPage = Math.min(currentPage, totalPages);
+
+    const paginatedMaps = useMemo(() => {
+        const start = (safeCurrentPage - 1) * pageSize;
+        return filteredMaps.slice(start, start + pageSize);
+    }, [filteredMaps, safeCurrentPage, pageSize]);
+
+    const startItemIndex =
+        filteredMaps.length === 0 ? 0 : (safeCurrentPage - 1) * pageSize + 1;
+    const endItemIndex = Math.min(
+        safeCurrentPage * pageSize,
+        filteredMaps.length,
+    );
+
+    const pageNumbers = useMemo(() => {
+        if (totalPages <= 5) {
+            return Array.from({ length: totalPages }, (_, i) => i + 1);
+        }
+        const pages: (number | string)[] = [];
+        pages.push(1);
+        if (safeCurrentPage > 3) {
+            pages.push('...');
+        }
+        const start = Math.max(2, safeCurrentPage - 1);
+        const end = Math.min(totalPages - 1, safeCurrentPage + 1);
+        for (let i = start; i <= end; i++) {
+            pages.push(i);
+        }
+        if (safeCurrentPage < totalPages - 2) {
+            pages.push('...');
+        }
+        pages.push(totalPages);
+        return pages;
+    }, [totalPages, safeCurrentPage]);
+
     const handleSpatialFileChange = async (file: File | null) => {
         setConversionError(null);
         setUploadSuccessMessage(null);
@@ -292,10 +338,13 @@ export default function AdminSpatialMapsIndex({
             }
 
             let nextKecamatan = form.data.kecamatan;
+            const cleanFilename = upperFilename.replace(/[^A-Z0-9]/g, '');
             for (const kec of availableKecamatan) {
+                const cleanKec = kec.toUpperCase().replace(/[^A-Z0-9]/g, '');
                 if (
-                    upperFilename.includes(kec) ||
-                    upperFilename.replace(/[_-]/g, ' ').includes(kec)
+                    upperFilename.includes(kec.toUpperCase()) ||
+                    upperFilename.replace(/[_-]/g, ' ').includes(kec.toUpperCase()) ||
+                    cleanFilename.includes(cleanKec)
                 ) {
                     nextKecamatan = kec;
                     break;
@@ -308,8 +357,13 @@ export default function AdminSpatialMapsIndex({
             );
 
             if (result.detected_kecamatan) {
+                const cleanDetected = result.detected_kecamatan
+                    .toUpperCase()
+                    .replace(/[^A-Z0-9]/g, '');
                 const matchedKec = availableKecamatan.find(
-                    (k) => k === result.detected_kecamatan,
+                    (k) =>
+                        k === result.detected_kecamatan ||
+                        k.toUpperCase().replace(/[^A-Z0-9]/g, '') === cleanDetected,
                 );
                 if (matchedKec) {
                     nextKecamatan = matchedKec;
@@ -1201,172 +1255,333 @@ export default function AdminSpatialMapsIndex({
                                 description="Silakan unggah file GeoJSON LP2B atau LSD untuk Kecamatan terkait menggunakan formulir di atas."
                             />
                         ) : (
-                            <div className="space-y-3">
-                                {filteredMaps.map((map) => {
-                                    const isSelected =
-                                        selectedPreviewMap?.id === map.id;
+                            <div className="space-y-4">
+                                <div className="space-y-3">
+                                    {paginatedMaps.map((map) => {
+                                        const isSelected =
+                                            selectedPreviewMap?.id === map.id;
 
-                                    return (
-                                        <div
-                                            key={map.id}
-                                            className={`flex flex-col justify-between gap-4 rounded-[8px] border p-4 transition-all lg:flex-row lg:items-center ${
-                                                isSelected
-                                                    ? 'border-primary bg-primary/[0.03]'
-                                                    : 'border-border bg-card hover:bg-secondary/40'
-                                            }`}
-                                        >
-                                            <div className="space-y-1.5">
-                                                <div className="flex flex-wrap items-center gap-2">
-                                                    <Badge
-                                                        variant={
-                                                            map.type === 'LP2B'
-                                                                ? 'success'
-                                                                : 'default'
-                                                        }
-                                                    >
-                                                        {map.type}
-                                                    </Badge>
-                                                    <Badge
-                                                        variant="warning"
-                                                        className="gap-1"
-                                                    >
-                                                        <MapPin className="size-3" />
-                                                        KEC. {map.kecamatan}
-                                                    </Badge>
-                                                    <Badge
-                                                        variant="outline"
-                                                        className="font-mono"
-                                                    >
-                                                        TAHUN {map.year}
-                                                    </Badge>
-                                                    {map.is_active ? (
+                                        return (
+                                            <div
+                                                key={map.id}
+                                                className={`flex flex-col justify-between gap-4 rounded-[8px] border p-4 transition-all lg:flex-row lg:items-center ${
+                                                    isSelected
+                                                        ? 'border-primary bg-primary/[0.03]'
+                                                        : 'border-border bg-card hover:bg-secondary/40'
+                                                }`}
+                                            >
+                                                <div className="space-y-1.5">
+                                                    <div className="flex flex-wrap items-center gap-2">
                                                         <Badge
-                                                            variant="success"
+                                                            variant={
+                                                                map.type ===
+                                                                'LP2B'
+                                                                    ? 'success'
+                                                                    : 'default'
+                                                            }
+                                                        >
+                                                            {map.type}
+                                                        </Badge>
+                                                        <Badge
+                                                            variant="warning"
                                                             className="gap-1"
                                                         >
-                                                            <CheckCircle2 className="size-3" />
-                                                            Aktif di Publik
+                                                            <MapPin className="size-3" />
+                                                            KEC. {map.kecamatan}
                                                         </Badge>
-                                                    ) : (
-                                                        <Badge variant="secondary">
-                                                            Arsip / Nonaktif
+                                                        <Badge
+                                                            variant="outline"
+                                                            className="font-mono"
+                                                        >
+                                                            TAHUN {map.year}
                                                         </Badge>
+                                                        {map.is_active ? (
+                                                            <Badge
+                                                                variant="success"
+                                                                className="gap-1"
+                                                            >
+                                                                <CheckCircle2 className="size-3" />
+                                                                Aktif di Publik
+                                                            </Badge>
+                                                        ) : (
+                                                            <Badge variant="secondary">
+                                                                Arsip / Nonaktif
+                                                            </Badge>
+                                                        )}
+                                                    </div>
+
+                                                    <h3 className="text-base font-medium text-foreground">
+                                                        {map.name}
+                                                    </h3>
+
+                                                    {map.description && (
+                                                        <p className="text-xs text-muted-foreground">
+                                                            {map.description}
+                                                        </p>
                                                     )}
+
+                                                    <div className="flex flex-wrap items-center gap-4 pt-1 font-mono text-xs text-muted-foreground">
+                                                        <span>
+                                                            Kecamatan:{' '}
+                                                            <strong className="text-foreground">
+                                                                {map.kecamatan}
+                                                            </strong>
+                                                        </span>
+                                                        <span>
+                                                            Poligon:{' '}
+                                                            <strong className="text-foreground">
+                                                                {
+                                                                    map.feature_count
+                                                                }
+                                                            </strong>
+                                                        </span>
+                                                        <span>
+                                                            Luas Total:{' '}
+                                                            <strong className="text-foreground">
+                                                                {map.total_area_ha?.toLocaleString(
+                                                                    'id-ID',
+                                                                ) ?? '-'}{' '}
+                                                                Ha
+                                                            </strong>
+                                                        </span>
+                                                        {map.original_filename && (
+                                                            <span>
+                                                                File:{' '}
+                                                                {
+                                                                    map.original_filename
+                                                                }
+                                                            </span>
+                                                        )}
+                                                        {map.updated_at && (
+                                                            <span>
+                                                                Diperbarui:{' '}
+                                                                {map.updated_at}
+                                                            </span>
+                                                        )}
+                                                    </div>
                                                 </div>
 
-                                                <h3 className="text-base font-medium text-foreground">
-                                                    {map.name}
-                                                </h3>
-
-                                                {map.description && (
-                                                    <p className="text-xs text-muted-foreground">
-                                                        {map.description}
-                                                    </p>
-                                                )}
-
-                                                <div className="flex flex-wrap items-center gap-4 pt-1 font-mono text-xs text-muted-foreground">
-                                                    <span>
-                                                        Kecamatan:{' '}
-                                                        <strong className="text-foreground">
-                                                            {map.kecamatan}
-                                                        </strong>
-                                                    </span>
-                                                    <span>
-                                                        Poligon:{' '}
-                                                        <strong className="text-foreground">
-                                                            {map.feature_count}
-                                                        </strong>
-                                                    </span>
-                                                    <span>
-                                                        Luas Total:{' '}
-                                                        <strong className="text-foreground">
-                                                            {map.total_area_ha?.toLocaleString(
-                                                                'id-ID',
-                                                            ) ?? '-'}{' '}
-                                                            Ha
-                                                        </strong>
-                                                    </span>
-                                                    {map.original_filename && (
-                                                        <span>
-                                                            File:{' '}
-                                                            {
-                                                                map.original_filename
-                                                            }
-                                                        </span>
-                                                    )}
-                                                    {map.updated_at && (
-                                                        <span>
-                                                            Diperbarui:{' '}
-                                                            {map.updated_at}
-                                                        </span>
-                                                    )}
-                                                </div>
-                                            </div>
-
-                                            <div className="flex flex-wrap items-center gap-2">
-                                                <Button
-                                                    type="button"
-                                                    size="sm"
-                                                    variant={
-                                                        isSelected
-                                                            ? 'default'
-                                                            : 'outline'
-                                                    }
-                                                    onClick={() =>
-                                                        setSelectedPreviewMapId(
-                                                            map.id,
-                                                        )
-                                                    }
-                                                >
-                                                    <Eye className="size-3.5" />
-                                                    Pratinjau
-                                                </Button>
-
-                                                <Button
-                                                    type="button"
-                                                    size="sm"
-                                                    variant="outline"
-                                                    onClick={() =>
-                                                        handleToggleActive(map)
-                                                    }
-                                                >
-                                                    <Power className="size-3.5" />
-                                                    {map.is_active
-                                                        ? 'Nonaktifkan'
-                                                        : 'Aktifkan'}
-                                                </Button>
-
-                                                <Button
-                                                    type="button"
-                                                    size="sm"
-                                                    variant="outline"
-                                                    asChild
-                                                >
-                                                    <a
-                                                        href={map.geojson_url}
-                                                        target="_blank"
-                                                        rel="noreferrer"
+                                                <div className="flex flex-wrap items-center gap-2">
+                                                    <Button
+                                                        type="button"
+                                                        size="sm"
+                                                        variant={
+                                                            isSelected
+                                                                ? 'default'
+                                                                : 'outline'
+                                                        }
+                                                        onClick={() =>
+                                                            setSelectedPreviewMapId(
+                                                                map.id,
+                                                            )
+                                                        }
                                                     >
-                                                        <Download className="size-3.5" />
-                                                        GeoJSON
-                                                    </a>
-                                                </Button>
+                                                        <Eye className="size-3.5" />
+                                                        Pratinjau
+                                                    </Button>
 
-                                                <Button
-                                                    type="button"
-                                                    size="sm"
-                                                    variant="destructive"
-                                                    onClick={() =>
-                                                        handleDeleteMap(map)
-                                                    }
-                                                >
-                                                    <Trash2 className="size-3.5" />
-                                                    Hapus
-                                                </Button>
+                                                    <Button
+                                                        type="button"
+                                                        size="sm"
+                                                        variant="outline"
+                                                        onClick={() =>
+                                                            handleToggleActive(
+                                                                map,
+                                                            )
+                                                        }
+                                                    >
+                                                        <Power className="size-3.5" />
+                                                        {map.is_active
+                                                            ? 'Nonaktifkan'
+                                                            : 'Aktifkan'}
+                                                    </Button>
+
+                                                    <Button
+                                                        type="button"
+                                                        size="sm"
+                                                        variant="outline"
+                                                        asChild
+                                                    >
+                                                        <a
+                                                            href={
+                                                                map.geojson_url
+                                                            }
+                                                            target="_blank"
+                                                            rel="noreferrer"
+                                                        >
+                                                            <Download className="size-3.5" />
+                                                            GeoJSON
+                                                        </a>
+                                                    </Button>
+
+                                                    <Button
+                                                        type="button"
+                                                        size="sm"
+                                                        variant="destructive"
+                                                        onClick={() =>
+                                                            handleDeleteMap(map)
+                                                        }
+                                                    >
+                                                        <Trash2 className="size-3.5" />
+                                                        Hapus
+                                                    </Button>
+                                                </div>
                                             </div>
+                                        );
+                                    })}
+                                </div>
+
+                                {/* Pagination Controls */}
+                                <div className="flex flex-col items-center justify-between gap-4 border-t border-border pt-4 sm:flex-row">
+                                    <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+                                        <span>
+                                            Menampilkan{' '}
+                                            <strong className="font-mono text-foreground">
+                                                {startItemIndex}
+                                            </strong>{' '}
+                                            -{' '}
+                                            <strong className="font-mono text-foreground">
+                                                {endItemIndex}
+                                            </strong>{' '}
+                                            dari{' '}
+                                            <strong className="font-mono text-foreground">
+                                                {filteredMaps.length}
+                                            </strong>{' '}
+                                            file
+                                        </span>
+                                        <div className="flex items-center gap-1.5 border-l border-border pl-3">
+                                            <span>Per halaman:</span>
+                                            <Select
+                                                value={String(pageSize)}
+                                                onValueChange={(val) =>
+                                                    setPageSize(Number(val))
+                                                }
+                                            >
+                                                <SelectTrigger className="h-8 w-[72px] font-mono text-xs">
+                                                    <SelectValue />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    <SelectItem value="6">
+                                                        6
+                                                    </SelectItem>
+                                                    <SelectItem value="12">
+                                                        12
+                                                    </SelectItem>
+                                                    <SelectItem value="24">
+                                                        24
+                                                    </SelectItem>
+                                                    <SelectItem value="48">
+                                                        48
+                                                    </SelectItem>
+                                                </SelectContent>
+                                            </Select>
                                         </div>
-                                    );
-                                })}
+                                    </div>
+
+                                    {totalPages > 1 && (
+                                        <div className="flex items-center gap-1">
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                size="sm"
+                                                className="size-8 p-0"
+                                                disabled={safeCurrentPage <= 1}
+                                                onClick={() =>
+                                                    setCurrentPage(1)
+                                                }
+                                                title="Halaman Pertama"
+                                            >
+                                                <ChevronsLeft className="size-4" />
+                                            </Button>
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                size="sm"
+                                                className="size-8 p-0"
+                                                disabled={safeCurrentPage <= 1}
+                                                onClick={() =>
+                                                    setCurrentPage((p) =>
+                                                        Math.max(1, p - 1),
+                                                    )
+                                                }
+                                                title="Halaman Sebelumnya"
+                                            >
+                                                <ChevronLeft className="size-4" />
+                                            </Button>
+
+                                            <div className="flex items-center gap-1 px-1">
+                                                {pageNumbers.map((p, idx) =>
+                                                    p === '...' ? (
+                                                        <span
+                                                            key={`dots-${idx}`}
+                                                            className="px-1 text-xs text-muted-foreground"
+                                                        >
+                                                            ...
+                                                        </span>
+                                                    ) : (
+                                                        <Button
+                                                            key={p}
+                                                            type="button"
+                                                            variant={
+                                                                safeCurrentPage ===
+                                                                p
+                                                                    ? 'default'
+                                                                    : 'outline'
+                                                            }
+                                                            size="sm"
+                                                            className="size-8 p-0 font-mono text-xs"
+                                                            onClick={() =>
+                                                                setCurrentPage(
+                                                                    Number(p),
+                                                                )
+                                                            }
+                                                        >
+                                                            {p}
+                                                        </Button>
+                                                    ),
+                                                )}
+                                            </div>
+
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                size="sm"
+                                                className="size-8 p-0"
+                                                disabled={
+                                                    safeCurrentPage >=
+                                                    totalPages
+                                                }
+                                                onClick={() =>
+                                                    setCurrentPage((p) =>
+                                                        Math.min(
+                                                            totalPages,
+                                                            p + 1,
+                                                        ),
+                                                    )
+                                                }
+                                                title="Halaman Berikutnya"
+                                            >
+                                                <ChevronRight className="size-4" />
+                                            </Button>
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                size="sm"
+                                                className="size-8 p-0"
+                                                disabled={
+                                                    safeCurrentPage >=
+                                                    totalPages
+                                                }
+                                                onClick={() =>
+                                                    setCurrentPage(totalPages)
+                                                }
+                                                title="Halaman Terakhir"
+                                            >
+                                                <ChevronsRight className="size-4" />
+                                            </Button>
+                                        </div>
+                                    )}
+                                </div>
                             </div>
                         )}
                     </CardContent>

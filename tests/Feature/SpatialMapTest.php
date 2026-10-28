@@ -82,6 +82,10 @@ test('combined geojson endpoint merges active kecamatan maps for a year', functi
     ]));
     $filteredResponse->assertOk()
         ->assertJsonCount(1, 'features');
+
+    $lsdResponse = $this->getJson(route('peta.combined-geojson', ['type' => 'LSD', 'year' => 2027]));
+    $lsdResponse->assertOk()
+        ->assertJsonStructure(['type', 'features']);
 });
 
 test('coordinate check endpoint identifies whether point is inside per-kecamatan lp2b and lsd polygons', function () {
