@@ -4,25 +4,12 @@ import { destroy } from '@/actions/Laravel/Passkeys/Http/Controllers/PasskeyRegi
 import Heading from '@/components/heading';
 import PasskeyItem from '@/components/passkey-item';
 import PasskeyRegistration from '@/components/passkey-register';
+import { EmptyState } from '@/components/ui/empty-state';
 import type { Passkey } from '@/types/auth';
 
 export type Props = {
     canManagePasskeys?: boolean;
     passkeys?: Passkey[];
-};
-
-const EmptyState = () => {
-    return (
-        <div className="p-8 text-center">
-            <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-muted">
-                <KeyRound className="h-7 w-7 text-muted-foreground" />
-            </div>
-            <p className="font-medium">No passkeys yet</p>
-            <p className="mt-1 text-sm text-muted-foreground">
-                Add a passkey to sign in without a password
-            </p>
-        </div>
-    );
 };
 
 export default function ManagePasskeys(props: Props) {
@@ -51,19 +38,23 @@ export default function ManagePasskeys(props: Props) {
                 description="Manage your passkeys for passwordless sign-in"
             />
 
-            <div className="overflow-hidden rounded-lg border border-border">
-                {passkeys.length > 0 ? (
-                    passkeys.map((passkey) => (
+            {passkeys.length > 0 ? (
+                <div className="shadow-material overflow-hidden rounded-[8px] border border-border bg-card">
+                    {passkeys.map((passkey) => (
                         <PasskeyItem
                             key={passkey.id}
                             passkey={passkey}
                             onDelete={handleDelete}
                         />
-                    ))
-                ) : (
-                    <EmptyState />
-                )}
-            </div>
+                    ))}
+                </div>
+            ) : (
+                <EmptyState
+                    icon={KeyRound}
+                    title="No passkeys yet"
+                    description="Add a passkey to sign in without a password using your device biometrics or security key."
+                />
+            )}
 
             <PasskeyRegistration onSuccess={handleRegisterSuccess} />
         </div>

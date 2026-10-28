@@ -1,0 +1,1097 @@
+import {
+    Eye,
+    EyeOff,
+    Globe,
+    Layers,
+    LocateFixed,
+    Map as MapIcon,
+    MapPin,
+    Maximize,
+    Maximize2,
+    Minimize,
+    Satellite,
+} from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Button } from '@/components/ui/button';
+import {
+    type GeoJsonFeature,
+    type GeoJsonFeatureCollection,
+    getFeaturesBoundingBox,
+} from '@/lib/geo-utils';
+
+interface LeafletMapInstance {
+    setView: (
+        center: [number, number],
+        zoom: number,
+        options?: { animate?: boolean; duration?: number },
+    ) => void;
+    flyTo: (
+        center: [number, number],
+        zoom: number,
+        options?: { animate?: boolean; duration?: number },
+    ) => void;
+    fitBounds: (
+        bounds: [[number, number], [number, number]],
+        options?: {
+            padding?: [number, number];
+            maxZoom?: number;
+            animate?: boolean;
+            duration?: number;
+        },
+    ) => void;
+    flyToBounds: (
+        bounds: [[number, number], [number, number]],
+        options?: {
+            padding?: [number, number];
+            maxZoom?: number;
+            animate?: boolean;
+            duration?: number;
+        },
+    ) => void;
+    on: (
+        event: string,
+        handler: (e: { latlng: { lat: number; lng: number } }) => void,
+    ) => void;
+    off: (event: string) => void;
+    remove: () => void;
+    invalidateSize: (options?: { animate?: boolean }) => void;
+}
+
+interface LeafletLayerGroup {
+    clearLayers: () => void;
+    addTo: (map: LeafletMapInstance) => LeafletLayerGroup;
+    remove: () => void;
+}
+
+interface LeafletNamespace {
+    map: (
+        element: HTMLElement,
+        options?: Record<string, unknown>,
+    ) => LeafletMapInstance;
+    tileLayer: (
+        url: string,
+        options?: Record<string, unknown>,
+    ) => {
+        addTo: (map: LeafletMapInstance) => void;
+        remove: () => void;
+    };
+    layerGroup: () => LeafletLayerGroup;
+    geoJSON: (
+        data: unknown,
+        options?: Record<string, unknown>,
+    ) => {
+        addTo: (group: LeafletLayerGroup) => void;
+    };
+    circleMarker: (
+        latlng: [number, number],
+        options?: Record<string, unknown>,
+    ) => {
+        addTo: (group: LeafletLayerGroup) => {
+            bindPopup: (html: string) => { openPopup: () => void };
+        };
+    };
+    circle: (
+        latlng: [number, number],
+        options?: Record<string, unknown>,
+    ) => {
+        addTo: (group: LeafletLayerGroup) => void;
+    };
+}
+
+declare global {
+    interface Window {
+        L?: LeafletNamespace;
+    }
+}
+
+export interface InteractiveGisMapProps {
+    kecamatanGeoJson: GeoJsonFeatureCollection | null;
+    desaGeoJson: GeoJsonFeatureCollection | null;
+    lp2bGeoJson: GeoJsonFeatureCollection | null;
+    lsdGeoJson: GeoJsonFeatureCollection | null;
+    showLp2b: boolean;
+    showLsd: boolean;
+    showKecamatan: boolean;
+    showDesa: boolean;
+    selectedKecamatan: string;
+    checkedCoordinate: { latitude: number; longitude: number } | null;
+    checkSummaryHtml?: string;
+    onSelectCoordinate?: (latitude: number, longitude: number) => void;
+    initialView?: 'indonesia' | 'indramayu';
+    heightClassName?: string;
+}
+
+const INDONESIA_CENTER: [number, number] = [-2.5489, 118.0149];
+const INDONESIA_ZOOM = 5;
+const INDRAMAYU_CENTER: [number, number] = [-6.385, 108.22];
+const INDRAMAYU_ZOOM = 10.25;
+
+export default function InteractiveGisMap({
+    kecamatanGeoJson,
+    desaGeoJson,
+    lp2bGeoJson,
+    lsdGeoJson,
+    showLp2b,
+    showLsd,
+    showKecamatan,
+    showDesa,
+    selectedKecamatan,
+    checkedCoordinate,
+    checkSummaryHtml,
+    onSelectCoordinate,
+    initialView = 'indramayu',
+    heightClassName = 'h-[560px] lg:h-[640px]',
+}: InteractiveGisMapProps) {
+    const fullscreenWrapperRef = useRef<HTMLDivElement | null>(null);
+    const mapContainerRef = useRef<HTMLDivElement | null>(null);
+    const mapInstanceRef = useRef<LeafletMapInstance | null>(null);
+    const tileLayerRef = useRef<{ remove: () => void } | null>(null);
+    const labelLayerRef = useRef<{ remove: () => void } | null>(null);
+    const layersGroupRef = useRef<LeafletLayerGroup | null>(null);
+    const markerGroupRef = useRef<LeafletLayerGroup | null>(null);
+    const hasAutoFittedIndramayuRef = useRef<boolean>(false);
+
+    const [leafletReady, setLeafletReady] = useState<boolean>(
+        () => typeof window !== 'undefined' && Boolean(window.L),
+    );
+    // Default basemap is set to 'hybrid' (Satelit + Label)
+    const [basemap, setBasemap] = useState<'osm' | 'satellite' | 'hybrid'>(
+        'hybrid',
+    );
+    const [legendOpen, setLegendOpen] = useState<boolean>(true);
+    const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
+    const [activeView, setActiveView] = useState<'indonesia' | 'indramayu'>(
+        initialView,
+    );
+
+    const onSelectCoordRef = useRef(onSelectCoordinate);
+    useEffect(() => {
+        onSelectCoordRef.current = onSelectCoordinate;
+    }, [onSelectCoordinate]);
+
+    // Detect Leaflet script load
+    useEffect(() => {
+        if (typeof window === 'undefined') {
+            return;
+        }
+        if (window.L) {
+            setLeafletReady(true);
+            return;
+        }
+
+        const interval = window.setInterval(() => {
+            if (window.L) {
+                setLeafletReady(true);
+                window.clearInterval(interval);
+            }
+        }, 150);
+
+        return () => window.clearInterval(interval);
+    }, []);
+
+    // Initialize Leaflet Map with smooth, gradual zoom settings
+    useEffect(() => {
+        if (!leafletReady || !mapContainerRef.current || !window.L) {
+            return;
+        }
+
+        if (mapInstanceRef.current) {
+            return;
+        }
+
+        const L = window.L;
+        const startCenter =
+            initialView === 'indonesia' ? INDONESIA_CENTER : INDRAMAYU_CENTER;
+        const startZoom =
+            initialView === 'indonesia' ? INDONESIA_ZOOM : INDRAMAYU_ZOOM;
+
+        const map = L.map(mapContainerRef.current, {
+            center: startCenter,
+            zoom: startZoom,
+            zoomControl: true,
+            zoomSnap: 0.25,
+            zoomDelta: 0.5,
+            wheelPxPerZoomLevel: 180,
+            wheelDebounceTime: 60,
+            zoomAnimation: true,
+        });
+
+        const layersGroup = L.layerGroup().addTo(map);
+        const markerGroup = L.layerGroup().addTo(map);
+
+        map.on('click', (event) => {
+            if (onSelectCoordRef.current) {
+                const lat = Number(event.latlng.lat.toFixed(6));
+                const lng = Number(event.latlng.lng.toFixed(6));
+                onSelectCoordRef.current(lat, lng);
+            }
+        });
+
+        mapInstanceRef.current = map;
+        layersGroupRef.current = layersGroup;
+        markerGroupRef.current = markerGroup;
+
+        return () => {
+            map.remove();
+            mapInstanceRef.current = null;
+            layersGroupRef.current = null;
+            markerGroupRef.current = null;
+            tileLayerRef.current = null;
+            labelLayerRef.current = null;
+        };
+    }, [leafletReady, initialView]);
+
+    // Sync Fullscreen API state & recalculate Leaflet size when toggling fullscreen
+    useEffect(() => {
+        const handleFullscreenChange = () => {
+            const isBrowserFs = Boolean(document.fullscreenElement);
+            setIsFullscreen(isBrowserFs);
+            window.setTimeout(() => {
+                mapInstanceRef.current?.invalidateSize({ animate: true });
+            }, 100);
+        };
+
+        const handleKeyDown = (event: KeyboardEvent) => {
+            if (event.key === 'Escape' && isFullscreen) {
+                setIsFullscreen(false);
+                if (document.fullscreenElement) {
+                    void document.exitFullscreen().catch(() => {});
+                }
+                window.setTimeout(() => {
+                    mapInstanceRef.current?.invalidateSize({ animate: true });
+                }, 100);
+            }
+        };
+
+        document.addEventListener('fullscreenchange', handleFullscreenChange);
+        window.addEventListener('keydown', handleKeyDown);
+
+        return () => {
+            document.removeEventListener(
+                'fullscreenchange',
+                handleFullscreenChange,
+            );
+            window.removeEventListener('keydown', handleKeyDown);
+        };
+    }, [isFullscreen]);
+
+    const handleToggleFullscreen = useCallback(async () => {
+        const wrapper = fullscreenWrapperRef.current;
+        if (!wrapper) {
+            return;
+        }
+
+        if (!isFullscreen) {
+            setIsFullscreen(true);
+            if (wrapper.requestFullscreen) {
+                try {
+                    await wrapper.requestFullscreen();
+                } catch {
+                    // Fallback to CSS fixed fullscreen if browser blocks requestFullscreen
+                }
+            }
+        } else {
+            setIsFullscreen(false);
+            if (document.fullscreenElement && document.exitFullscreen) {
+                try {
+                    await document.exitFullscreen();
+                } catch {
+                    // Ignore
+                }
+            }
+        }
+
+        window.setTimeout(() => {
+            mapInstanceRef.current?.invalidateSize({ animate: true });
+        }, 120);
+    }, [isFullscreen]);
+
+    // Auto-fit Indramayu bounds on initial load when default view is Indramayu
+    useEffect(() => {
+        if (
+            !leafletReady ||
+            !mapInstanceRef.current ||
+            !kecamatanGeoJson ||
+            hasAutoFittedIndramayuRef.current ||
+            initialView !== 'indramayu'
+        ) {
+            return;
+        }
+
+        const bbox = getFeaturesBoundingBox(kecamatanGeoJson.features);
+        if (bbox) {
+            hasAutoFittedIndramayuRef.current = true;
+            const [minLng, minLat, maxLng, maxLat] = bbox;
+            mapInstanceRef.current.fitBounds(
+                [
+                    [minLat, minLng],
+                    [maxLat, maxLng],
+                ],
+                { padding: [24, 24], maxZoom: 10.75, animate: true },
+            );
+        }
+    }, [leafletReady, kecamatanGeoJson, initialView]);
+
+    // Switch Basemap (OpenStreetMap vs Satellite vs Hybrid)
+    useEffect(() => {
+        if (!leafletReady || !mapInstanceRef.current || !window.L) {
+            return;
+        }
+
+        const L = window.L;
+        if (tileLayerRef.current) {
+            tileLayerRef.current.remove();
+            tileLayerRef.current = null;
+        }
+        if (labelLayerRef.current) {
+            labelLayerRef.current.remove();
+            labelLayerRef.current = null;
+        }
+
+        const isSat = basemap === 'satellite' || basemap === 'hybrid';
+
+        const tileUrl = isSat
+            ? 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
+            : 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
+
+        const attribution = isSat
+            ? 'Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics'
+            : '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+
+        const tileLayer = L.tileLayer(tileUrl, {
+            maxZoom: 19,
+            attribution,
+        });
+
+        tileLayer.addTo(mapInstanceRef.current);
+        tileLayerRef.current = tileLayer;
+
+        if (basemap === 'hybrid') {
+            const labelLayer = L.tileLayer(
+                'https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
+                {
+                    maxZoom: 19,
+                },
+            );
+            labelLayer.addTo(mapInstanceRef.current);
+            labelLayerRef.current = labelLayer;
+        }
+    }, [basemap, leafletReady]);
+
+    // Filter features by selectedKecamatan if needed
+    const filteredLp2bGeoJson = useMemo<GeoJsonFeatureCollection | null>(() => {
+        if (!lp2bGeoJson) {
+            return null;
+        }
+        if (!selectedKecamatan || selectedKecamatan === 'ALL') {
+            return lp2bGeoJson;
+        }
+        return {
+            type: 'FeatureCollection',
+            features: lp2bGeoJson.features.filter((f) => {
+                const kec = String(
+                    f.properties?.KECAMATAN ??
+                        f.properties?.nmkec ??
+                        f.properties?.kecamatan ??
+                        '',
+                ).toUpperCase();
+                return !kec || kec === selectedKecamatan.toUpperCase();
+            }),
+        };
+    }, [lp2bGeoJson, selectedKecamatan]);
+
+    const filteredLsdGeoJson = useMemo<GeoJsonFeatureCollection | null>(() => {
+        if (!lsdGeoJson) {
+            return null;
+        }
+        if (!selectedKecamatan || selectedKecamatan === 'ALL') {
+            return lsdGeoJson;
+        }
+        return {
+            type: 'FeatureCollection',
+            features: lsdGeoJson.features.filter((f) => {
+                const kec = String(
+                    f.properties?.KECAMATAN ??
+                        f.properties?.nmkec ??
+                        f.properties?.kecamatan ??
+                        '',
+                ).toUpperCase();
+                return !kec || kec === selectedKecamatan.toUpperCase();
+            }),
+        };
+    }, [lsdGeoJson, selectedKecamatan]);
+
+    // Render GeoJSON Layers (Kecamatan, Desa, LSD, LP2B)
+    useEffect(() => {
+        if (!leafletReady || !layersGroupRef.current || !window.L) {
+            return;
+        }
+
+        const L = window.L;
+        const group = layersGroupRef.current;
+        group.clearLayers();
+
+        const isSatelliteBg = basemap === 'satellite' || basemap === 'hybrid';
+
+        // 1. Batas Kecamatan Layer
+        if (showKecamatan && kecamatanGeoJson) {
+            L.geoJSON(kecamatanGeoJson, {
+                style: (feature: GeoJsonFeature) => {
+                    const nmkec = String(
+                        feature?.properties?.nmkec ?? '',
+                    ).toUpperCase();
+                    const isSelected =
+                        selectedKecamatan !== 'ALL' &&
+                        nmkec === selectedKecamatan.toUpperCase();
+
+                    return {
+                        color: isSelected
+                            ? '#FBBC05'
+                            : isSatelliteBg
+                              ? '#FDD663'
+                              : '#3C4043',
+                        weight: isSelected ? 3.5 : 1.8,
+                        dashArray: isSelected ? undefined : '5, 4',
+                        fillColor: isSelected ? '#FBBC05' : '#F8F9FA',
+                        fillOpacity: isSelected ? 0.2 : 0.03,
+                    };
+                },
+                onEachFeature: (
+                    feature: GeoJsonFeature,
+                    layer: {
+                        bindPopup: (html: string) => void;
+                        on: (
+                            ev: string,
+                            cb: (e: {
+                                latlng: { lat: number; lng: number };
+                            }) => void,
+                        ) => void;
+                    },
+                ) => {
+                    const nmkec = String(
+                        feature?.properties?.nmkec ?? 'Kecamatan',
+                    );
+                    const idkec = String(feature?.properties?.idkec ?? '-');
+                    layer.bindPopup(
+                        `<div style="font-family: Roboto, sans-serif; min-width: 180px;">
+                            <div style="font-size: 11px; font-weight: 600; color: #5F6368; text-transform: uppercase;">Batas Administrasi Kecamatan</div>
+                            <div style="font-size: 15px; font-weight: 700; color: #202124; margin-top: 2px;">KEC. ${nmkec}</div>
+                            <div style="font-size: 12px; color: #3C4043; margin-top: 4px; font-family: 'JetBrains Mono', monospace;">Kode BPS: ${idkec}</div>
+                        </div>`,
+                    );
+                    layer.on('click', (e) => {
+                        if (onSelectCoordRef.current) {
+                            onSelectCoordRef.current(
+                                Number(e.latlng.lat.toFixed(6)),
+                                Number(e.latlng.lng.toFixed(6)),
+                            );
+                        }
+                    });
+                },
+            }).addTo(group);
+        }
+
+        // 2. Batas Desa Layer
+        if (showDesa && desaGeoJson) {
+            const desaFeatures =
+                selectedKecamatan !== 'ALL'
+                    ? {
+                          type: 'FeatureCollection',
+                          features: desaGeoJson.features.filter(
+                              (f) =>
+                                  String(
+                                      f.properties?.KECAMATAN ?? '',
+                                  ).toUpperCase() ===
+                                  selectedKecamatan.toUpperCase(),
+                          ),
+                      }
+                    : desaGeoJson;
+
+            L.geoJSON(desaFeatures, {
+                style: () => ({
+                    color: '#00BCD4',
+                    weight: 1.2,
+                    fillColor: '#00BCD4',
+                    fillOpacity: 0.06,
+                }),
+                onEachFeature: (
+                    feature: GeoJsonFeature,
+                    layer: {
+                        bindPopup: (html: string) => void;
+                        on: (
+                            ev: string,
+                            cb: (e: {
+                                latlng: { lat: number; lng: number };
+                            }) => void,
+                        ) => void;
+                    },
+                ) => {
+                    const desa = String(feature?.properties?.DESA ?? '-');
+                    const kec = String(feature?.properties?.KECAMATAN ?? '-');
+                    const luas = String(feature?.properties?.Luas_Ha ?? '-');
+                    layer.bindPopup(
+                        `<div style="font-family: Roboto, sans-serif; min-width: 190px;">
+                            <div style="font-size: 11px; font-weight: 600; color: #00BCD4; text-transform: uppercase;">Wilayah Desa</div>
+                            <div style="font-size: 15px; font-weight: 700; color: #202124; margin-top: 2px;">Desa ${desa}</div>
+                            <div style="font-size: 12px; color: #3C4043;">Kecamatan ${kec}</div>
+                            <div style="font-size: 12px; color: #5F6368; margin-top: 4px; font-family: 'JetBrains Mono', monospace;">Luas: ${luas} Ha</div>
+                        </div>`,
+                    );
+                    layer.on('click', (e) => {
+                        if (onSelectCoordRef.current) {
+                            onSelectCoordRef.current(
+                                Number(e.latlng.lat.toFixed(6)),
+                                Number(e.latlng.lng.toFixed(6)),
+                            );
+                        }
+                    });
+                },
+            }).addTo(group);
+        }
+
+        // 3. LSD Layer (Lahan Sawah yang Dilindungi - Material AI Primary Blue #4285F4)
+        if (showLsd && filteredLsdGeoJson) {
+            L.geoJSON(filteredLsdGeoJson, {
+                style: () => ({
+                    color: '#4285F4',
+                    weight: 2,
+                    fillColor: '#4285F4',
+                    fillOpacity: isSatelliteBg ? 0.48 : 0.35,
+                }),
+                onEachFeature: (
+                    feature: GeoJsonFeature,
+                    layer: {
+                        bindPopup: (html: string) => void;
+                        on: (
+                            ev: string,
+                            cb: (e: {
+                                latlng: { lat: number; lng: number };
+                            }) => void,
+                        ) => void;
+                    },
+                ) => {
+                    const desa = String(
+                        feature?.properties?.DESA ??
+                            feature?.properties?.desa ??
+                            '-',
+                    );
+                    const kec = String(
+                        feature?.properties?.KECAMATAN ??
+                            feature?.properties?.nmkec ??
+                            '-',
+                    );
+                    const luas = String(
+                        feature?.properties?.Luas_Ha ??
+                            feature?.properties?.luas_ha ??
+                            '-',
+                    );
+                    const tahun = String(
+                        feature?.properties?.TAHUN_PETA ?? 'Aktif',
+                    );
+                    layer.bindPopup(
+                        `<div style="font-family: Roboto, sans-serif; min-width: 210px;">
+                            <div style="display: inline-block; background: rgba(66,133,244,0.12); color: #4285F4; font-weight: 700; font-size: 11px; padding: 2px 8px; border-radius: 999px;">KAWASAN LSD (${tahun})</div>
+                            <div style="font-size: 14px; font-weight: 700; color: #202124; margin-top: 6px;">Lahan Sawah yang Dilindungi</div>
+                            <div style="font-size: 12px; color: #3C4043; margin-top: 2px;">Desa ${desa}, Kec. ${kec}</div>
+                            <div style="font-size: 12px; color: #5F6368; margin-top: 4px; font-family: 'JetBrains Mono', monospace;">Estimasi Luas: ${luas} Ha</div>
+                        </div>`,
+                    );
+                    layer.on('click', (e) => {
+                        if (onSelectCoordRef.current) {
+                            onSelectCoordRef.current(
+                                Number(e.latlng.lat.toFixed(6)),
+                                Number(e.latlng.lng.toFixed(6)),
+                            );
+                        }
+                    });
+                },
+            }).addTo(group);
+        }
+
+        // 4. LP2B Layer (Lahan Pertanian Pangan Berkelanjutan - Material AI Supporting Green #34A853)
+        if (showLp2b && filteredLp2bGeoJson) {
+            L.geoJSON(filteredLp2bGeoJson, {
+                style: () => ({
+                    color: '#34A853',
+                    weight: 2.2,
+                    fillColor: '#34A853',
+                    fillOpacity: isSatelliteBg ? 0.55 : 0.45,
+                }),
+                onEachFeature: (
+                    feature: GeoJsonFeature,
+                    layer: {
+                        bindPopup: (html: string) => void;
+                        on: (
+                            ev: string,
+                            cb: (e: {
+                                latlng: { lat: number; lng: number };
+                            }) => void,
+                        ) => void;
+                    },
+                ) => {
+                    const desa = String(
+                        feature?.properties?.DESA ??
+                            feature?.properties?.desa ??
+                            '-',
+                    );
+                    const kec = String(
+                        feature?.properties?.KECAMATAN ??
+                            feature?.properties?.nmkec ??
+                            '-',
+                    );
+                    const luas = String(
+                        feature?.properties?.Luas_Ha ??
+                            feature?.properties?.luas_ha ??
+                            '-',
+                    );
+                    const tahun = String(
+                        feature?.properties?.TAHUN_PETA ?? 'Aktif',
+                    );
+                    layer.bindPopup(
+                        `<div style="font-family: Roboto, sans-serif; min-width: 210px;">
+                            <div style="display: inline-block; background: rgba(52,168,83,0.14); color: #34A853; font-weight: 700; font-size: 11px; padding: 2px 8px; border-radius: 999px;">KAWASAN LP2B (${tahun})</div>
+                            <div style="font-size: 14px; font-weight: 700; color: #202124; margin-top: 6px;">Lahan Pertanian Pangan Berkelanjutan</div>
+                            <div style="font-size: 12px; color: #3C4043; margin-top: 2px;">Desa ${desa}, Kec. ${kec}</div>
+                            <div style="font-size: 12px; color: #5F6368; margin-top: 4px; font-family: 'JetBrains Mono', monospace;">Estimasi Luas: ${luas} Ha</div>
+                        </div>`,
+                    );
+                    layer.on('click', (e) => {
+                        if (onSelectCoordRef.current) {
+                            onSelectCoordRef.current(
+                                Number(e.latlng.lat.toFixed(6)),
+                                Number(e.latlng.lng.toFixed(6)),
+                            );
+                        }
+                    });
+                },
+            }).addTo(group);
+        }
+    }, [
+        leafletReady,
+        kecamatanGeoJson,
+        desaGeoJson,
+        filteredLp2bGeoJson,
+        filteredLsdGeoJson,
+        showKecamatan,
+        showDesa,
+        showLp2b,
+        showLsd,
+        selectedKecamatan,
+        basemap,
+    ]);
+
+    // Smoothly zoom to selected Kecamatan when changed
+    useEffect(() => {
+        if (
+            !leafletReady ||
+            !mapInstanceRef.current ||
+            !kecamatanGeoJson ||
+            !selectedKecamatan
+        ) {
+            return;
+        }
+
+        if (selectedKecamatan === 'ALL') {
+            return;
+        }
+
+        const matchedFeatures = kecamatanGeoJson.features.filter(
+            (f) =>
+                String(f.properties?.nmkec ?? '').toUpperCase() ===
+                selectedKecamatan.toUpperCase(),
+        );
+
+        const bbox = getFeaturesBoundingBox(matchedFeatures);
+        if (bbox) {
+            const [minLng, minLat, maxLng, maxLat] = bbox;
+            mapInstanceRef.current.flyToBounds(
+                [
+                    [minLat, minLng],
+                    [maxLat, maxLng],
+                ],
+                {
+                    padding: [36, 36],
+                    maxZoom: 12.5,
+                    animate: true,
+                    duration: 1,
+                },
+            );
+            setActiveView('indramayu');
+        }
+    }, [selectedKecamatan, kecamatanGeoJson, leafletReady]);
+
+    // Render User Checked Coordinate Marker & Smoothly Pan to it
+    useEffect(() => {
+        if (!leafletReady || !markerGroupRef.current || !window.L) {
+            return;
+        }
+
+        const L = window.L;
+        const markerGroup = markerGroupRef.current;
+        markerGroup.clearLayers();
+
+        if (!checkedCoordinate) {
+            return;
+        }
+
+        const { latitude, longitude } = checkedCoordinate;
+
+        // Outer accuracy pulse ring
+        L.circle([latitude, longitude], {
+            radius: 250,
+            color: '#EA4335',
+            weight: 1.5,
+            fillColor: '#EA4335',
+            fillOpacity: 0.15,
+        }).addTo(markerGroup);
+
+        // Pin center marker
+        const popupContent =
+            checkSummaryHtml ||
+            `<div style="font-family: Roboto, sans-serif; min-width: 190px;">
+                <div style="font-size: 11px; font-weight: 700; color: #EA4335; text-transform: uppercase;">Titik Koordinat Uji</div>
+                <div style="font-size: 13px; font-weight: 600; color: #202124; margin-top: 4px; font-family: 'JetBrains Mono', monospace;">
+                    ${latitude.toFixed(6)}, ${longitude.toFixed(6)}
+                </div>
+            </div>`;
+
+        L.circleMarker([latitude, longitude], {
+            radius: 9,
+            color: '#FFFFFF',
+            weight: 2.5,
+            fillColor: '#EA4335',
+            fillOpacity: 1,
+        })
+            .addTo(markerGroup)
+            .bindPopup(popupContent)
+            .openPopup();
+
+        if (mapInstanceRef.current) {
+            mapInstanceRef.current.flyTo([latitude, longitude], 13.5, {
+                animate: true,
+                duration: 1,
+            });
+            setActiveView('indramayu');
+        }
+    }, [checkedCoordinate, checkSummaryHtml, leafletReady]);
+
+    const handleFocusIndonesia = () => {
+        setActiveView('indonesia');
+        if (mapInstanceRef.current) {
+            mapInstanceRef.current.flyTo(INDONESIA_CENTER, INDONESIA_ZOOM, {
+                animate: true,
+                duration: 1.1,
+            });
+        }
+    };
+
+    const handleFocusIndramayu = () => {
+        setActiveView('indramayu');
+        if (!mapInstanceRef.current) {
+            return;
+        }
+        if (kecamatanGeoJson) {
+            const bbox = getFeaturesBoundingBox(kecamatanGeoJson.features);
+            if (bbox) {
+                const [minLng, minLat, maxLng, maxLat] = bbox;
+                mapInstanceRef.current.flyToBounds(
+                    [
+                        [minLat, minLng],
+                        [maxLat, maxLng],
+                    ],
+                    {
+                        padding: [24, 24],
+                        maxZoom: 10.75,
+                        animate: true,
+                        duration: 1,
+                    },
+                );
+                return;
+            }
+        }
+        mapInstanceRef.current.flyTo(INDRAMAYU_CENTER, INDRAMAYU_ZOOM, {
+            animate: true,
+            duration: 1,
+        });
+    };
+
+    return (
+        <div className="space-y-3">
+            {/* Map Canvas Container with `isolate relative z-0` so Leaflet internal panes NEVER escape above sticky header or dropdowns */}
+            <div
+                ref={fullscreenWrapperRef}
+                className={`isolate overflow-hidden border border-border bg-[#E8EEF5] dark:bg-[#1B1F24] ${
+                    isFullscreen
+                        ? 'fixed inset-0 z-[400] h-[100dvh] w-screen rounded-none border-0'
+                        : `relative z-0 w-full rounded-[8px] ${heightClassName}`
+                }`}
+            >
+                {/* Top-Right Floating Map Controls (z-[1000] inside isolated container so it stays above Leaflet panes) */}
+                <div className="shadow-material pointer-events-auto absolute top-3 right-3 z-[1000] flex flex-wrap items-center gap-1.5 rounded-[8px] border border-border bg-card/95 p-1.5 backdrop-blur-sm">
+                    <Button
+                        type="button"
+                        size="sm"
+                        variant={
+                            activeView === 'indramayu' ? 'default' : 'ghost'
+                        }
+                        onClick={handleFocusIndramayu}
+                        className="h-8 gap-1.5 px-2.5 text-xs"
+                    >
+                        <Maximize2 className="size-3.5" />
+                        Wilayah Indramayu
+                    </Button>
+                    <Button
+                        type="button"
+                        size="sm"
+                        variant={
+                            activeView === 'indonesia' ? 'default' : 'ghost'
+                        }
+                        onClick={handleFocusIndonesia}
+                        className="h-8 gap-1.5 px-2.5 text-xs"
+                    >
+                        <Globe className="size-3.5" />
+                        Seluruh Indonesia
+                    </Button>
+
+                    <div className="mx-0.5 h-5 w-px bg-border" />
+
+                    {/* Basemap Switcher: Peta Jalan vs Peta Satelit vs Satelit + Label */}
+                    <div className="inline-flex items-center rounded-[6px] border border-border bg-secondary p-0.5">
+                        <button
+                            type="button"
+                            onClick={() => setBasemap('osm')}
+                            className={`inline-flex items-center gap-1.5 rounded-[5px] px-2.5 py-1 text-xs font-medium transition-all ${
+                                basemap === 'osm'
+                                    ? 'bg-primary text-primary-foreground shadow-xs'
+                                    : 'text-muted-foreground hover:text-foreground'
+                            }`}
+                        >
+                            <MapIcon className="size-3.5" />
+                            Peta Jalan
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setBasemap('satellite')}
+                            className={`inline-flex items-center gap-1.5 rounded-[5px] px-2.5 py-1 text-xs font-medium transition-all ${
+                                basemap === 'satellite'
+                                    ? 'bg-primary text-primary-foreground shadow-xs'
+                                    : 'text-muted-foreground hover:text-foreground'
+                            }`}
+                        >
+                            <Satellite className="size-3.5" />
+                            Peta Satelit
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setBasemap('hybrid')}
+                            className={`inline-flex items-center gap-1.5 rounded-[5px] px-2.5 py-1 text-xs font-medium transition-all ${
+                                basemap === 'hybrid'
+                                    ? 'bg-primary text-primary-foreground shadow-xs'
+                                    : 'text-muted-foreground hover:text-foreground'
+                            }`}
+                        >
+                            <Layers className="size-3.5" />
+                            Satelit + Label
+                        </button>
+                    </div>
+
+                    <div className="mx-0.5 h-5 w-px bg-border" />
+
+                    {/* Fullscreen Toggle Button */}
+                    <Button
+                        type="button"
+                        size="sm"
+                        variant={isFullscreen ? 'default' : 'outline'}
+                        onClick={() => void handleToggleFullscreen()}
+                        className="h-8 gap-1.5 px-2.5 text-xs"
+                        title={
+                            isFullscreen
+                                ? 'Keluar Layar Penuh (Esc)'
+                                : 'Tampilkan Peta Layar Penuh'
+                        }
+                    >
+                        {isFullscreen ? (
+                            <>
+                                <Minimize className="size-3.5" />
+                                Keluar Full Screen
+                            </>
+                        ) : (
+                            <>
+                                <Maximize className="size-3.5" />
+                                Full Screen
+                            </>
+                        )}
+                    </Button>
+                </div>
+
+                {/* Bottom-Left Floating Map Legend (z-[1000] inside isolated container so it is always visible above map tiles & polygons) */}
+                <div className="shadow-material pointer-events-auto absolute bottom-3 left-3 z-[1000] w-[285px] rounded-[8px] border border-border bg-card/95 p-3 backdrop-blur-sm">
+                    <div className="flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-2">
+                            <Layers className="size-4 text-primary" />
+                            <span className="text-xs font-bold tracking-wider text-foreground uppercase">
+                                Legenda Peta Spasial
+                            </span>
+                        </div>
+                        <button
+                            type="button"
+                            onClick={() => setLegendOpen((prev) => !prev)}
+                            className="inline-flex size-6 items-center justify-center rounded-[6px] text-muted-foreground hover:bg-secondary hover:text-foreground"
+                            title={
+                                legendOpen
+                                    ? 'Sembunyikan Legenda'
+                                    : 'Tampilkan Legenda'
+                            }
+                        >
+                            {legendOpen ? (
+                                <EyeOff className="size-3.5" />
+                            ) : (
+                                <Eye className="size-3.5" />
+                            )}
+                        </button>
+                    </div>
+
+                    {legendOpen && (
+                        <div className="mt-2.5 space-y-2 border-t border-border pt-2.5 text-xs">
+                            <div className="flex items-center justify-between gap-2">
+                                <div className="flex items-center gap-2">
+                                    <span className="inline-block size-3.5 rounded-[3px] border border-[#34A853] bg-[#34A853]/55" />
+                                    <span className="font-medium text-foreground">
+                                        Kawasan LP2B
+                                    </span>
+                                </div>
+                                <span
+                                    className={`font-mono text-[10px] font-semibold ${
+                                        showLp2b
+                                            ? 'text-[#34A853]'
+                                            : 'text-muted-foreground'
+                                    }`}
+                                >
+                                    {showLp2b ? 'AKTIF' : 'NONAKTIF'}
+                                </span>
+                            </div>
+
+                            <div className="flex items-center justify-between gap-2">
+                                <div className="flex items-center gap-2">
+                                    <span className="inline-block size-3.5 rounded-[3px] border border-[#4285F4] bg-[#4285F4]/50" />
+                                    <span className="font-medium text-foreground">
+                                        Kawasan LSD (Sawah Dilindungi)
+                                    </span>
+                                </div>
+                                <span
+                                    className={`font-mono text-[10px] font-semibold ${
+                                        showLsd
+                                            ? 'text-primary'
+                                            : 'text-muted-foreground'
+                                    }`}
+                                >
+                                    {showLsd ? 'AKTIF' : 'NONAKTIF'}
+                                </span>
+                            </div>
+
+                            <div className="flex items-center justify-between gap-2">
+                                <div className="flex items-center gap-2">
+                                    <span className="inline-block size-3.5 rounded-[3px] border-2 border-dashed border-[#FBBC05] bg-[#FBBC05]/20" />
+                                    <span className="text-muted-foreground">
+                                        Batas Kecamatan (31 Kec)
+                                    </span>
+                                </div>
+                                <span className="font-mono text-[10px] text-muted-foreground">
+                                    {showKecamatan ? 'AKTIF' : 'NONAKTIF'}
+                                </span>
+                            </div>
+
+                            <div className="flex items-center justify-between gap-2">
+                                <div className="flex items-center gap-2">
+                                    <span className="inline-block size-3.5 rounded-[3px] border border-[#00BCD4] bg-[#00BCD4]/20" />
+                                    <span className="text-muted-foreground">
+                                        Batas Wilayah Desa
+                                    </span>
+                                </div>
+                                <span className="font-mono text-[10px] text-muted-foreground">
+                                    {showDesa ? 'AKTIF' : 'NONAKTIF'}
+                                </span>
+                            </div>
+
+                            <div className="flex items-center justify-between gap-2">
+                                <div className="flex items-center gap-2">
+                                    <span className="inline-flex size-3.5 items-center justify-center rounded-full border-2 border-white bg-[#EA4335] shadow-xs" />
+                                    <span className="font-medium text-foreground">
+                                        Titik Koordinat Lokasi
+                                    </span>
+                                </div>
+                                <span className="font-mono text-[10px] font-semibold text-[#EA4335]">
+                                    {checkedCoordinate ? 'TERDETEKSI' : 'SIAP'}
+                                </span>
+                            </div>
+
+                            <div className="mt-1.5 flex items-center gap-1.5 rounded-[6px] bg-secondary px-2 py-1 text-[11px] text-muted-foreground">
+                                <LocateFixed className="size-3 shrink-0 text-primary" />
+                                <span>
+                                    Klik langsung pada peta untuk cek lokasi
+                                </span>
+                            </div>
+                        </div>
+                    )}
+                </div>
+
+                {/* Leaflet Container */}
+                <div ref={mapContainerRef} className="relative z-0 size-full" />
+
+                {/* Offline / Initial Vector Fallback if Leaflet CDN is still loading */}
+                {!leafletReady && (
+                    <div className="absolute inset-0 z-[500] flex flex-col items-center justify-center bg-[#E8EEF5] p-6 text-center dark:bg-[#1B1F24]">
+                        <div className="mb-3 flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary">
+                            <MapPin className="size-6" />
+                        </div>
+                        <p className="text-sm font-medium text-foreground">
+                            Memuat Kanvas Peta Spasial Kabupaten Indramayu &
+                            Indonesia...
+                        </p>
+                        <p className="mt-1 max-w-md text-xs text-muted-foreground">
+                            Pengecekan koordinat mandiri LP2B, LSD, Kecamatan,
+                            dan Desa tetap dapat digunakan secara langsung.
+                        </p>
+                    </div>
+                )}
+            </div>
+
+            {/* Persistent Bottom Legend Bar (Always visible below the map canvas as well) */}
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-[8px] border border-border bg-secondary/60 px-4 py-2.5 text-xs">
+                <div className="flex flex-wrap items-center gap-4">
+                    <span className="font-semibold tracking-wider text-foreground uppercase">
+                        Keterangan Legenda:
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
+                        <span className="size-3 rounded-[3px] border border-[#34A853] bg-[#34A853]/65" />
+                        Kawasan LP2B (Lahan Pertanian Pangan Berkelanjutan)
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
+                        <span className="size-3 rounded-[3px] border border-[#4285F4] bg-[#4285F4]/65" />
+                        Kawasan LSD (Lahan Sawah yang Dilindungi)
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+                        <span className="size-3 rounded-[3px] border-2 border-dashed border-[#FBBC05] bg-[#FBBC05]/20" />
+                        Batas Kecamatan
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+                        <span className="size-3 rounded-[3px] border border-[#00BCD4] bg-[#00BCD4]/25" />
+                        Batas Desa
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
+                        <span className="size-3 rounded-full border-2 border-white bg-[#EA4335] shadow-xs" />
+                        Titik Koordinat Dicek
+                    </span>
+                </div>
+                <span className="font-mono text-[11px] text-muted-foreground">
+                    Mode Peta:{' '}
+                    {basemap === 'osm'
+                        ? 'Peta Jalan (OSM)'
+                        : basemap === 'satellite'
+                          ? 'Citra Satelit'
+                          : 'Satelit + Label'}
+                </span>
+            </div>
+        </div>
+    );
+}

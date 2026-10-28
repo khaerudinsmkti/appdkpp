@@ -93,7 +93,7 @@ export default function Profile({
                                             <Link
                                                 href={send()}
                                                 as="button"
-                                                className="text-foreground underline decoration-neutral-300 underline-offset-4 transition-colors duration-300 ease-out hover:decoration-current! dark:decoration-neutral-500"
+                                                className="font-medium text-primary underline decoration-primary/35 underline-offset-4 transition-colors duration-200 ease-out hover:text-[#3B78E7] hover:decoration-primary"
                                             >
                                                 Click here to re-send the
                                                 verification email.
@@ -102,7 +102,7 @@ export default function Profile({
 
                                         {status ===
                                             'verification-link-sent' && (
-                                            <div className="mt-2 text-sm font-medium text-green-600">
+                                            <div className="mt-2 rounded-[8px] border border-success/30 bg-success/10 px-3 py-2 text-sm font-medium text-[#137333] dark:text-[#81C995]">
                                                 A new verification link has been
                                                 sent to your email address.
                                             </div>

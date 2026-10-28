@@ -134,7 +134,7 @@ export default function TwoFactorRecoveryCodes({
                                                 (_, index) => (
                                                     <div
                                                         key={index}
-                                                        className="h-4 animate-pulse rounded bg-muted-foreground/20"
+                                                        className="ai-shimmer h-4 rounded-[8px] bg-muted-foreground/15"
                                                         aria-hidden="true"
                                                     />
                                                 ),

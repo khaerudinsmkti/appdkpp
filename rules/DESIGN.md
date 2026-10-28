@@ -1,33 +1,33 @@
 ---
-version: "alpha"
-name: "Estilo Material AI"
-description: "Clean and vibrant landing page for a generative AI platform. Ideal for landing pages, modern websites. AI-ready template."
+version: 'alpha'
+name: 'Estilo Material AI'
+description: 'Clean and vibrant landing page for a generative AI platform. Ideal for landing pages, modern websites. AI-ready template.'
 colors:
-  primary: "#4285F4"
-  secondary: "#EA4335"
-  tertiary: "#FBBC05"
-  neutral: "#34A853"
-  surface: "#FFFFFF"
-  accent: "#F8F9FA"
+    primary: '#4285F4'
+    secondary: '#EA4335'
+    tertiary: '#FBBC05'
+    neutral: '#34A853'
+    surface: '#FFFFFF'
+    accent: '#F8F9FA'
 typography:
-  h1:
-    fontFamily: Roboto
-    fontSize: 2.5rem
-    fontWeight: 700
-  body-md:
-    fontFamily: Roboto
-    fontSize: 1rem
-    fontWeight: 400
+    h1:
+        fontFamily: Roboto
+        fontSize: 2.5rem
+        fontWeight: 700
+    body-md:
+        fontFamily: Roboto
+        fontSize: 1rem
+        fontWeight: 400
 rounded:
-  sm: 8px
-  md: 16px
-  lg: 24px
+    sm: 8px
+    md: 16px
+    lg: 24px
 components:
-  button-primary:
-    backgroundColor: "{colors.primary}"
-    textColor: "{colors.neutral}"
-    rounded: "{rounded.sm}"
-    padding: 12px
+    button-primary:
+        backgroundColor: '{colors.primary}'
+        textColor: '{colors.neutral}'
+        rounded: '{rounded.sm}'
+        padding: 12px
 ---
 
 ## Overview
@@ -58,7 +58,6 @@ The adaptive color system now serves double duty: personal expression for the us
 - **Cinza Escuro** (#3C4043) — Deep contrast surface
 - **Ciano** (#00BCD4) — Extended palette, decorative use
 
-
 ## Typography
 
 - **Display / Hero:** Roboto — Weight 700, tight tracking, used for headline impact
@@ -67,12 +66,12 @@ The adaptive color system now serves double duty: personal expression for the us
 - **Monospace:** JetBrains Mono — Used for code, metadata, and technical values
 
 Scale:
+
 - Hero: clamp(2.5rem, 5vw, 4rem)
 - H1: 2.25rem
 - H2: 1.5rem
 - Body: 1rem / 1.6
 - Small: 0.875rem
-
 
 ## Layout
 
@@ -84,7 +83,6 @@ Scale:
 - **Mobile collapse:** All multi-column layouts collapse below 768px. No horizontal overflow.
 - **z-index contract:** base (0) / sticky-nav (100) / overlay (200) / modal (300) / toast (500).
 
-
 ## Elevation & Depth
 
 Sombras sutis (Material Design), gradientes dinâmicos, micro-interações responsivas, tipografia legível (sans-serif), elementos flutuantes, animações de carregamento de IA, ilustrações abstratas de dados.
@@ -95,11 +93,9 @@ Sombras sutis (Material Design), gradientes dinâmicos, micro-interações respo
 - **Page transitions:** Fade only (200ms).
 - **Performance:** Only transform and opacity animated. No layout-triggering properties.
 
-
 ## Shapes
 
 Base corner radius: 8px. See rounded tokens in front matter for the full scale.
-
 
 ## Components
 
@@ -110,7 +106,6 @@ Base corner radius: 8px. See rounded tokens in front matter for the full scale.
 - **Navigation:** Primary surface background. Active item: accent color indicator. Font weight 500 when active.
 - **Skeletons:** Shimmer animation matching component dimensions. No circular spinners.
 - **Empty States:** Icon-based composition with descriptive text and action button.
-
 
 ## Do's and Don'ts
 
@@ -129,7 +124,6 @@ Base corner radius: 8px. See rounded tokens in front matter for the full scale.
 - Do Tipografia legível
 - Do Animações de IA
 - Do Foco no desenvolvedor.
-
 
 ## Use Case
 

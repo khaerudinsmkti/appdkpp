@@ -10,13 +10,19 @@ function Toaster({ ...props }: ToasterProps) {
     return (
         <Sonner
             theme={appearance}
-            className="toaster group"
+            className="toaster group z-[500]"
             position="bottom-right"
+            toastOptions={{
+                classNames: {
+                    toast: 'rounded-[8px] border border-border shadow-material font-sans',
+                },
+            }}
             style={
                 {
                     '--normal-bg': 'var(--popover)',
                     '--normal-text': 'var(--popover-foreground)',
                     '--normal-border': 'var(--border)',
+                    zIndex: 500,
                 } as React.CSSProperties
             }
             {...props}

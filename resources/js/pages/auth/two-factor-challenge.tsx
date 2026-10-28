@@ -116,7 +116,7 @@ export default function TwoFactorChallenge() {
                                 <span>or you can </span>
                                 <button
                                     type="button"
-                                    className="cursor-pointer text-foreground underline decoration-neutral-300 underline-offset-4 transition-colors duration-300 ease-out hover:decoration-current! dark:decoration-neutral-500"
+                                    className="cursor-pointer font-medium text-primary underline decoration-primary/35 underline-offset-4 transition-colors duration-200 ease-out hover:text-[#3B78E7] hover:decoration-primary"
                                     onClick={() =>
                                         toggleRecoveryMode(clearErrors)
                                     }
