@@ -3,6 +3,7 @@ import {
     EyeOff,
     Globe,
     Layers,
+    Loader2,
     LocateFixed,
     Map as MapIcon,
     MapPin,
@@ -111,6 +112,12 @@ declare global {
     }
 }
 
+export interface LayerLoadingProgress {
+    type: 'LSD' | 'LP2B';
+    percent: number;
+    message: string;
+}
+
 export interface InteractiveGisMapProps {
     kecamatanGeoJson: GeoJsonFeatureCollection | null;
     desaGeoJson: GeoJsonFeatureCollection | null;
@@ -126,6 +133,7 @@ export interface InteractiveGisMapProps {
     onSelectCoordinate?: (latitude: number, longitude: number) => void;
     initialView?: 'indonesia' | 'indramayu';
     heightClassName?: string;
+    loadingLayer?: LayerLoadingProgress | null;
 }
 
 const INDONESIA_CENTER: [number, number] = [-2.5489, 118.0149];
@@ -148,6 +156,7 @@ export default function InteractiveGisMap({
     onSelectCoordinate,
     initialView = 'indramayu',
     heightClassName = 'h-[560px] lg:h-[640px]',
+    loadingLayer,
 }: InteractiveGisMapProps) {
     const fullscreenWrapperRef = useRef<HTMLDivElement | null>(null);
     const mapContainerRef = useRef<HTMLDivElement | null>(null);
@@ -867,6 +876,78 @@ export default function InteractiveGisMap({
                         : `relative z-0 w-full rounded-[8px] ${heightClassName}`
                 }`}
             >
+                {/* Top Streaming Linear Progress Bar */}
+                {loadingLayer && (
+                    <div className="absolute top-0 right-0 left-0 z-[1002] h-1.5 overflow-hidden bg-muted/40">
+                        <div
+                            className="h-full rounded-r-full shadow-xs transition-all duration-300 ease-out"
+                            style={{
+                                width: `${Math.max(8, loadingLayer.percent)}%`,
+                                backgroundColor:
+                                    loadingLayer.type === 'LSD'
+                                        ? '#4285F4'
+                                        : '#34A853',
+                            }}
+                        />
+                    </div>
+                )}
+
+                {/* Center-Top Floating Progress HUD Card */}
+                {loadingLayer && (
+                    <div className="shadow-material pointer-events-auto absolute top-3.5 left-1/2 z-[1001] flex -translate-x-1/2 items-center gap-3 rounded-full border border-border bg-card/95 px-4 py-2 backdrop-blur-md transition-all animate-in fade-in slide-in-from-top-2">
+                        <div
+                            className="flex size-7 items-center justify-center rounded-full"
+                            style={{
+                                backgroundColor:
+                                    loadingLayer.type === 'LSD'
+                                        ? 'rgba(66, 133, 244, 0.15)'
+                                        : 'rgba(52, 168, 83, 0.15)',
+                                color:
+                                    loadingLayer.type === 'LSD'
+                                        ? '#4285F4'
+                                        : '#34A853',
+                            }}
+                        >
+                            <Loader2 className="size-4 animate-spin text-current" />
+                        </div>
+
+                        <div className="flex flex-col text-left">
+                            <div className="flex items-center gap-2">
+                                <span className="text-xs font-bold text-foreground">
+                                    Memuat Data Layer {loadingLayer.type}
+                                </span>
+                                <span
+                                    className="font-mono text-xs font-extrabold"
+                                    style={{
+                                        color:
+                                            loadingLayer.type === 'LSD'
+                                                ? '#4285F4'
+                                                : '#34A853',
+                                    }}
+                                >
+                                    {loadingLayer.percent}%
+                                </span>
+                            </div>
+                            <span className="text-[11px] text-muted-foreground">
+                                {loadingLayer.message}
+                            </span>
+                        </div>
+
+                        <div className="ml-1 h-2 w-20 overflow-hidden rounded-full bg-secondary sm:w-28">
+                            <div
+                                className="h-full rounded-full transition-all duration-300 ease-out"
+                                style={{
+                                    width: `${loadingLayer.percent}%`,
+                                    backgroundColor:
+                                        loadingLayer.type === 'LSD'
+                                            ? '#4285F4'
+                                            : '#34A853',
+                                }}
+                            />
+                        </div>
+                    </div>
+                )}
+
                 {/* Top-Right Floating Map Controls (z-[1000] inside isolated container so it stays above Leaflet panes) */}
                 <div className="shadow-material pointer-events-auto absolute top-3 right-3 z-[1000] flex flex-wrap items-center gap-1.5 rounded-[8px] border border-border bg-card/95 p-1.5 backdrop-blur-sm">
                     <Button
@@ -1003,12 +1084,18 @@ export default function InteractiveGisMap({
                                 </div>
                                 <span
                                     className={`font-mono text-[10px] font-semibold ${
-                                        showLp2b
-                                            ? 'text-[#34A853]'
-                                            : 'text-muted-foreground'
+                                        loadingLayer?.type === 'LP2B'
+                                            ? 'animate-pulse font-bold text-[#34A853]'
+                                            : showLp2b
+                                              ? 'text-[#34A853]'
+                                              : 'text-muted-foreground'
                                     }`}
                                 >
-                                    {showLp2b ? 'AKTIF' : 'NONAKTIF'}
+                                    {loadingLayer?.type === 'LP2B'
+                                        ? `MEMUAT (${loadingLayer.percent}%)`
+                                        : showLp2b
+                                          ? 'AKTIF'
+                                          : 'NONAKTIF'}
                                 </span>
                             </div>
 
@@ -1021,12 +1108,18 @@ export default function InteractiveGisMap({
                                 </div>
                                 <span
                                     className={`font-mono text-[10px] font-semibold ${
-                                        showLsd
-                                            ? 'text-primary'
-                                            : 'text-muted-foreground'
+                                        loadingLayer?.type === 'LSD'
+                                            ? 'animate-pulse font-bold text-primary'
+                                            : showLsd
+                                              ? 'text-primary'
+                                              : 'text-muted-foreground'
                                     }`}
                                 >
-                                    {showLsd ? 'AKTIF' : 'NONAKTIF'}
+                                    {loadingLayer?.type === 'LSD'
+                                        ? `MEMUAT (${loadingLayer.percent}%)`
+                                        : showLsd
+                                          ? 'AKTIF'
+                                          : 'NONAKTIF'}
                                 </span>
                             </div>
 

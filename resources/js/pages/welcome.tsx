@@ -97,6 +97,95 @@ const DEFAULT_INDRAMAYU_KECAMATAN = [
 // In-memory client cache for fetched GeoJSON layers to ensure 0ms instant layer toggling
 const geoJsonClientCache = new Map<string, GeoJsonFeatureCollection>();
 
+export interface LayerProgressState {
+    type: 'LSD' | 'LP2B';
+    percent: number;
+    message: string;
+}
+
+/**
+ * Download a GeoJSON map layer with real-time streaming progress tracking
+ */
+async function fetchGeoJsonWithProgress(
+    url: string,
+    layerName: 'LSD' | 'LP2B',
+    onProgress: (percent: number, message: string) => void,
+    signal?: AbortSignal,
+): Promise<GeoJsonFeatureCollection | null> {
+    onProgress(10, `Menghubungkan ke server data ${layerName}...`);
+
+    const response = await fetch(url, { signal });
+    if (!response.ok) {
+        throw new Error(`Gagal memuat data: HTTP ${response.status}`);
+    }
+
+    const contentLengthHeader = response.headers.get('content-length');
+    const totalBytes = contentLengthHeader
+        ? parseInt(contentLengthHeader, 10)
+        : null;
+
+    if (!response.body) {
+        onProgress(50, `Mengunduh data peta ${layerName}...`);
+        const data = (await response.json()) as GeoJsonFeatureCollection;
+        onProgress(100, `Merender layer ${layerName}...`);
+        return data;
+    }
+
+    const reader = response.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let receivedBytes = 0;
+
+    onProgress(20, `Mengunduh data spasial ${layerName}...`);
+
+    while (true) {
+        const { done, value } = await reader.read();
+        if (done) {
+            break;
+        }
+        if (value) {
+            chunks.push(value);
+            receivedBytes += value.length;
+
+            const mb = (receivedBytes / (1024 * 1024)).toFixed(1);
+            if (totalBytes && totalBytes > 0) {
+                const totalMb = (totalBytes / (1024 * 1024)).toFixed(1);
+                const pct = Math.min(
+                    88,
+                    Math.max(20, Math.round((receivedBytes / totalBytes) * 88)),
+                );
+                onProgress(pct, `Mengunduh: ${mb} MB / ${totalMb} MB (${pct}%)`);
+            } else {
+                const estimatedPct = Math.min(
+                    88,
+                    Math.max(
+                        20,
+                        Math.round((receivedBytes / (3 * 1024 * 1024)) * 80),
+                    ),
+                );
+                onProgress(estimatedPct, `Mengunduh: ${mb} MB...`);
+            }
+        }
+    }
+
+    onProgress(90, `Mengekstrak poligon & geometri ${layerName}...`);
+
+    const concatenated = new Uint8Array(receivedBytes);
+    let offset = 0;
+    for (const chunk of chunks) {
+        concatenated.set(chunk, offset);
+        offset += chunk.length;
+    }
+
+    const textDecoder = new TextDecoder('utf-8');
+    const jsonString = textDecoder.decode(concatenated);
+
+    onProgress(96, `Memproses data peta spasial...`);
+    const data = JSON.parse(jsonString) as GeoJsonFeatureCollection;
+
+    onProgress(100, `Merender poligon ke peta...`);
+    return data;
+}
+
 interface WelcomeProps {
     canRegister?: boolean;
     spatialMaps?: SpatialMapItem[];
@@ -133,6 +222,8 @@ export default function Welcome({
         useState<GeoJsonFeatureCollection | null>(null);
     const [loadingLp2b, setLoadingLp2b] = useState<boolean>(false);
     const [loadingLsd, setLoadingLsd] = useState<boolean>(false);
+    const [loadingProgress, setLoadingProgress] =
+        useState<LayerProgressState | null>(null);
 
     // Coordinate Checker states
     const [latitudeInput, setLatitudeInput] = useState<string>('-6.494500');
@@ -218,22 +309,52 @@ export default function Welcome({
         }
 
         let cancelled = false;
+        const abortController = new AbortController();
         setLoadingLp2b(true);
+        setLoadingProgress({
+            type: 'LP2B',
+            percent: 10,
+            message: 'Memulai pengunduhan data LP2B...',
+        });
 
         const url =
             selectedKecamatan && selectedKecamatan !== 'ALL'
                 ? `/peta/combined/LP2B/${selectedYear}/geojson?kecamatan=${encodeURIComponent(selectedKecamatan)}`
                 : `/peta/combined/LP2B/${selectedYear}/geojson`;
 
-        fetch(url)
-            .then((res) => (res.ok ? res.json() : null))
-            .then((data: GeoJsonFeatureCollection | null) => {
+        fetchGeoJsonWithProgress(
+            url,
+            'LP2B',
+            (percent, message) => {
+                if (!cancelled) {
+                    setLoadingProgress({ type: 'LP2B', percent, message });
+                }
+            },
+            abortController.signal,
+        )
+            .then((data) => {
                 if (!cancelled && data) {
                     geoJsonClientCache.set(cacheKey, data);
                     setLp2bGeoJson(data);
+                    setLoadingProgress({
+                        type: 'LP2B',
+                        percent: 100,
+                        message: 'Layer LP2B berhasil dimuat!',
+                    });
+                    setTimeout(() => {
+                        if (!cancelled) {
+                            setLoadingProgress((curr) =>
+                                curr?.type === 'LP2B' ? null : curr,
+                            );
+                        }
+                    }, 800);
                 }
             })
-            .catch(() => {})
+            .catch((err) => {
+                if (!cancelled && err?.name !== 'AbortError') {
+                    console.error('Error loading LP2B:', err);
+                }
+            })
             .finally(() => {
                 if (!cancelled) {
                     setLoadingLp2b(false);
@@ -242,7 +363,9 @@ export default function Welcome({
 
         return () => {
             cancelled = true;
+            abortController.abort();
             setLoadingLp2b(false);
+            setLoadingProgress((curr) => (curr?.type === 'LP2B' ? null : curr));
         };
     }, [showLp2b, selectedYear, selectedKecamatan]);
 
@@ -260,22 +383,52 @@ export default function Welcome({
         }
 
         let cancelled = false;
+        const abortController = new AbortController();
         setLoadingLsd(true);
+        setLoadingProgress({
+            type: 'LSD',
+            percent: 10,
+            message: 'Memulai pengunduhan data LSD...',
+        });
 
         const url =
             selectedKecamatan && selectedKecamatan !== 'ALL'
                 ? `/peta/combined/LSD/${selectedYear}/geojson?kecamatan=${encodeURIComponent(selectedKecamatan)}`
                 : `/peta/combined/LSD/${selectedYear}/geojson`;
 
-        fetch(url)
-            .then((res) => (res.ok ? res.json() : null))
-            .then((data: GeoJsonFeatureCollection | null) => {
+        fetchGeoJsonWithProgress(
+            url,
+            'LSD',
+            (percent, message) => {
+                if (!cancelled) {
+                    setLoadingProgress({ type: 'LSD', percent, message });
+                }
+            },
+            abortController.signal,
+        )
+            .then((data) => {
                 if (!cancelled && data) {
                     geoJsonClientCache.set(cacheKey, data);
                     setLsdGeoJson(data);
+                    setLoadingProgress({
+                        type: 'LSD',
+                        percent: 100,
+                        message: 'Layer LSD berhasil dimuat!',
+                    });
+                    setTimeout(() => {
+                        if (!cancelled) {
+                            setLoadingProgress((curr) =>
+                                curr?.type === 'LSD' ? null : curr,
+                            );
+                        }
+                    }, 800);
                 }
             })
-            .catch(() => {})
+            .catch((err) => {
+                if (!cancelled && err?.name !== 'AbortError') {
+                    console.error('Error loading LSD:', err);
+                }
+            })
             .finally(() => {
                 if (!cancelled) {
                     setLoadingLsd(false);
@@ -284,7 +437,9 @@ export default function Welcome({
 
         return () => {
             cancelled = true;
+            abortController.abort();
             setLoadingLsd(false);
+            setLoadingProgress((curr) => (curr?.type === 'LSD' ? null : curr));
         };
     }, [showLsd, selectedYear, selectedKecamatan]);
 
@@ -674,15 +829,25 @@ export default function Welcome({
                                     }`}
                                 >
                                     {loadingLp2b ? (
-                                        <Spinner className="size-3 text-[#34A853]" />
+                                        <div className="flex items-center gap-1.5">
+                                            <Spinner className="size-3 text-[#34A853]" />
+                                            <span>Layer LP2B</span>
+                                            {loadingProgress?.type === 'LP2B' && (
+                                                <span className="rounded bg-[#34A853]/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#1E7E34] dark:text-[#81C995]">
+                                                    {loadingProgress.percent}%
+                                                </span>
+                                            )}
+                                        </div>
                                     ) : (
-                                        <span className="size-2.5 rounded-full bg-[#34A853]" />
+                                        <>
+                                            <span className="size-2.5 rounded-full bg-[#34A853]" />
+                                            Layer LP2B
+                                            <span className="font-mono text-[10px] opacity-80">
+                                                ({activeLp2bMaps.length} Kec ·{' '}
+                                                {totalLp2bPolygons} Poligon)
+                                            </span>
+                                        </>
                                     )}
-                                    Layer LP2B
-                                    <span className="font-mono text-[10px] opacity-80">
-                                        ({activeLp2bMaps.length} Kec ·{' '}
-                                        {totalLp2bPolygons} Poligon)
-                                    </span>
                                 </button>
 
                                 <button
@@ -695,15 +860,25 @@ export default function Welcome({
                                     }`}
                                 >
                                     {loadingLsd ? (
-                                        <Spinner className="size-3 text-primary" />
+                                        <div className="flex items-center gap-1.5">
+                                            <Spinner className="size-3 text-primary" />
+                                            <span>Layer LSD</span>
+                                            {loadingProgress?.type === 'LSD' && (
+                                                <span className="rounded bg-primary/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-primary">
+                                                    {loadingProgress.percent}%
+                                                </span>
+                                            )}
+                                        </div>
                                     ) : (
-                                        <span className="size-2.5 rounded-full bg-primary" />
+                                        <>
+                                            <span className="size-2.5 rounded-full bg-primary" />
+                                            Layer LSD
+                                            <span className="font-mono text-[10px] opacity-80">
+                                                ({activeLsdMaps.length} Kec ·{' '}
+                                                {totalLsdPolygons} Poligon)
+                                            </span>
+                                        </>
                                     )}
-                                    Layer LSD
-                                    <span className="font-mono text-[10px] opacity-80">
-                                        ({activeLsdMaps.length} Kec ·{' '}
-                                        {totalLsdPolygons} Poligon)
-                                    </span>
                                 </button>
 
                                 <button
@@ -842,6 +1017,7 @@ export default function Welcome({
                                     }
                                     initialView="indramayu"
                                     heightClassName="h-[560px] lg:h-[660px]"
+                                    loadingLayer={loadingProgress}
                                 />
                             </CardContent>
                         </Card>

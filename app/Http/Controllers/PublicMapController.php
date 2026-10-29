@@ -126,9 +126,12 @@ class PublicMapController extends Controller
 
             $acceptEncoding = $request->header('Accept-Encoding', '');
             if (str_contains($acceptEncoding, 'gzip') && function_exists('gzencode')) {
-                return response(gzencode($content, 6), 200, [
+                $gzipped = gzencode($content, 6);
+
+                return response($gzipped, 200, [
                     'Content-Type' => 'application/geo+json; charset=utf-8',
                     'Content-Encoding' => 'gzip',
+                    'Content-Length' => (string) strlen($gzipped),
                     'Vary' => 'Accept-Encoding',
                     'Cache-Control' => 'public, max-age=1800',
                 ]);
@@ -136,6 +139,7 @@ class PublicMapController extends Controller
 
             return response($content, 200, [
                 'Content-Type' => 'application/geo+json; charset=utf-8',
+                'Content-Length' => (string) strlen($content),
                 'Cache-Control' => 'public, max-age=1800',
             ]);
         }
