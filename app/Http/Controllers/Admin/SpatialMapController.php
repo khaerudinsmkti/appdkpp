@@ -47,6 +47,7 @@ class SpatialMapController extends Controller
                 'name' => $map->name,
                 'description' => $map->description,
                 'original_filename' => $map->original_filename,
+                'file_extension' => strtoupper(pathinfo($map->original_filename ?: $map->file_path, PATHINFO_EXTENSION) ?: 'KMZ'),
                 'feature_count' => $map->feature_count,
                 'total_area_ha' => $map->total_area_ha,
                 'bbox' => $map->bbox,
@@ -54,6 +55,7 @@ class SpatialMapController extends Controller
                 'uploader_name' => $map->uploader?->name ?? 'Sistem DKPP',
                 'updated_at' => $map->updated_at?->format('d M Y, H:i'),
                 'geojson_url' => route('peta.layer-geojson', $map),
+                'download_url' => route('spatial-maps.download', $map),
             ]);
 
         return Inertia::render('admin/spatial-maps/index', [
@@ -126,17 +128,28 @@ class SpatialMapController extends Controller
                         'message' => 'Gagal mengekstrak kompresi data peta spasial.',
                     ], 422);
                 }
-                $geojsonPayload = $inflated;
+                $rawPayload = $inflated;
             } else {
-                $geojsonPayload = $decodedBytes;
+                $rawPayload = $decodedBytes;
             }
 
             $type = strtoupper(trim((string) $validated['type']));
             $year = (int) $validated['year'];
             $kecamatan = strtoupper(trim((string) $validated['kecamatan']));
+            $originalFilename = trim((string) ($validated['original_filename'] ?? ''));
+
+            $ext = strtolower(pathinfo($originalFilename, PATHINFO_EXTENSION));
+            if (! in_array($ext, ['kmz', 'kml', 'geojson', 'json'], true)) {
+                $sourceFormat = strtolower(trim((string) ($validated['source_format'] ?? 'kmz')));
+                $ext = in_array($sourceFormat, ['kmz', 'kml', 'geojson', 'json'], true) ? $sourceFormat : 'kmz';
+            }
+
+            if ($originalFilename === '') {
+                $originalFilename = sprintf('%s_%s_%d.%s', strtolower($type), Str::slug($kecamatan), $year, $ext);
+            }
 
             try {
-                $parsed = $this->spatialService->parseAndAnalyzeGeoJson($geojsonPayload, $kecamatan);
+                $parsed = $this->spatialService->parseAndAnalyzeRawContent($rawPayload, $originalFilename, $kecamatan);
             } catch (InvalidArgumentException $exception) {
                 return response()->json([
                     'ok' => false,
@@ -144,27 +157,17 @@ class SpatialMapController extends Controller
                 ], 422);
             }
 
-            $sourceFormat = strtoupper(trim((string) ($validated['source_format'] ?? 'GEOJSON')));
-            if (! in_array($sourceFormat, ['KMZ', 'KML', 'GEOJSON'], true)) {
-                $sourceFormat = 'GEOJSON';
-            }
-
-            $originalFilename = trim((string) ($validated['original_filename'] ?? ''));
-            if ($originalFilename === '') {
-                $originalFilename = sprintf('%s_%s_%d.geojson', strtolower($type), Str::slug($kecamatan), $year);
-            }
-
             $slugKec = Str::slug($kecamatan);
             $storedFilename = sprintf(
-                'spatial-maps/%s_%s_%d_%s.geojson',
+                'spatial-maps/%s_%s_%d_%s.%s',
                 strtolower($type),
                 $slugKec ?: 'kecamatan',
                 $year,
                 Str::lower(Str::random(6)),
+                $ext,
             );
 
-            $normalizedJson = json_encode($parsed['geojson'], JSON_UNESCAPED_SLASHES);
-            Storage::disk('public')->put($storedFilename, is_string($normalizedJson) ? $normalizedJson : '{}');
+            Storage::disk('public')->put($storedFilename, $rawPayload);
 
             $isActive = filter_var($validated['is_active'] ?? true, FILTER_VALIDATE_BOOLEAN);
             $replaceExisting = filter_var($validated['replace_existing'] ?? true, FILTER_VALIDATE_BOOLEAN);
@@ -194,13 +197,9 @@ class SpatialMapController extends Controller
 
             $this->spatialService->clearCombinedGeoJsonCache($type);
 
-            $formatNote = $sourceFormat !== 'GEOJSON'
-                ? " (dikonversi otomatis dari {$sourceFormat} ke GeoJSON)"
-                : '';
-
             Inertia::flash('toast', [
                 'type' => 'success',
-                'message' => "Peta {$type} Kec. {$kecamatan} Tahun {$year} berhasil diunggah{$formatNote} ({$parsed['feature_count']} poligon).",
+                'message' => "File {$originalFilename} (Peta {$type} Kec. {$kecamatan} Tahun {$year}) berhasil diunggah dan disimpan dalam format aslinya ({$parsed['feature_count']} poligon).",
             ]);
 
             return response()->json([
@@ -287,37 +286,46 @@ class SpatialMapController extends Controller
             }
         }
 
+        $storedPayload = '';
+
         if (is_string($geojsonPayload) && trim($geojsonPayload) !== '') {
-            try {
-                $parsed = $this->spatialService->parseAndAnalyzeGeoJson($geojsonPayload, $kecamatan);
-                $sourceFormat = strtoupper(trim((string) ($validated['source_format'] ?? 'GEOJSON')));
-                if (! in_array($sourceFormat, ['KMZ', 'KML', 'GEOJSON'], true)) {
-                    $sourceFormat = 'GEOJSON';
-                }
-                $analysis = [
-                    ...$parsed,
-                    'source_format' => $sourceFormat,
-                ];
-            } catch (InvalidArgumentException $exception) {
-                throw ValidationException::withMessages([
-                    'geojson_file' => $exception->getMessage(),
-                ]);
-            }
-
             $originalFilename = trim((string) ($validated['original_filename'] ?? ''));
-            if ($originalFilename === '') {
-                $originalFilename = sprintf('%s_%s_%d.geojson', strtolower($type), Str::slug($kecamatan), $year);
+            $ext = strtolower(pathinfo($originalFilename, PATHINFO_EXTENSION));
+            if (! in_array($ext, ['kmz', 'kml', 'geojson', 'json'], true)) {
+                $ext = 'kmz';
             }
-        } elseif ($file) {
+
+            if ($originalFilename === '') {
+                $originalFilename = sprintf('%s_%s_%d.%s', strtolower($type), Str::slug($kecamatan), $year, $ext);
+            }
+
             try {
-                $analysis = $this->spatialService->parseAndAnalyzeUploadedFile($file, $kecamatan);
+                $analysis = $this->spatialService->parseAndAnalyzeRawContent($geojsonPayload, $originalFilename, $kecamatan);
             } catch (InvalidArgumentException $exception) {
                 throw ValidationException::withMessages([
                     'geojson_file' => $exception->getMessage(),
                 ]);
             }
 
+            $storedPayload = $geojsonPayload;
+        } elseif ($file) {
             $originalFilename = $file->getClientOriginalName();
+            $ext = strtolower(pathinfo($originalFilename, PATHINFO_EXTENSION));
+            if (! in_array($ext, ['kmz', 'kml', 'geojson', 'json'], true)) {
+                $ext = 'kmz';
+            }
+
+            $rawContent = $file->get();
+
+            try {
+                $analysis = $this->spatialService->parseAndAnalyzeRawContent($rawContent, $originalFilename, $kecamatan, $file->getRealPath());
+            } catch (InvalidArgumentException $exception) {
+                throw ValidationException::withMessages([
+                    'geojson_file' => $exception->getMessage(),
+                ]);
+            }
+
+            $storedPayload = $rawContent;
         } else {
             throw ValidationException::withMessages([
                 'geojson_file' => 'File peta spasial (.kmz, .kml, .geojson, atau .json) tidak ditemukan.',
@@ -326,15 +334,15 @@ class SpatialMapController extends Controller
 
         $slugKec = Str::slug($kecamatan);
         $storedFilename = sprintf(
-            'spatial-maps/%s_%s_%d_%s.geojson',
+            'spatial-maps/%s_%s_%d_%s.%s',
             strtolower($type),
             $slugKec ?: 'kecamatan',
             $year,
             Str::lower(Str::random(6)),
+            $ext,
         );
 
-        $normalizedJson = json_encode($analysis['geojson'], JSON_UNESCAPED_SLASHES);
-        Storage::disk('public')->put($storedFilename, is_string($normalizedJson) ? $normalizedJson : '{}');
+        Storage::disk('public')->put($storedFilename, $storedPayload);
 
         $isActive = (bool) ($validated['is_active'] ?? true);
         $replaceExisting = (bool) ($validated['replace_existing'] ?? true);
@@ -364,13 +372,9 @@ class SpatialMapController extends Controller
 
         $this->spatialService->clearCombinedGeoJsonCache($type);
 
-        $formatNote = $analysis['source_format'] !== 'GEOJSON'
-            ? " (dikonversi otomatis dari {$analysis['source_format']} ke GeoJSON)"
-            : '';
-
         Inertia::flash('toast', [
             'type' => 'success',
-            'message' => "Peta {$type} Kec. {$kecamatan} Tahun {$year} berhasil diunggah{$formatNote} ({$analysis['feature_count']} poligon).",
+            'message' => "File {$originalFilename} (Peta {$type} Kec. {$kecamatan} Tahun {$year}) berhasil diunggah dan disimpan dalam format aslinya ({$analysis['feature_count']} poligon).",
         ]);
 
         return to_route('spatial-maps.index', ['type' => $type]);
@@ -417,6 +421,21 @@ class SpatialMapController extends Controller
             'source_format' => $analysis['source_format'],
             'converted_filename' => $convertedFilename,
         ]);
+    }
+
+    /**
+     * Download the original uploaded spatial file (.kmz, .kml, .geojson).
+     */
+    public function downloadOriginal(SpatialMap $spatialMap): \Symfony\Component\HttpFoundation\BinaryFileResponse|\Illuminate\Http\Response
+    {
+        if (! Storage::disk('public')->exists($spatialMap->file_path)) {
+            abort(404, 'File peta tidak ditemukan di penyimpanan server.');
+        }
+
+        $fullPath = Storage::disk('public')->path($spatialMap->file_path);
+        $downloadName = $spatialMap->original_filename ?: basename($spatialMap->file_path);
+
+        return response()->download($fullPath, $downloadName);
     }
 
     /**

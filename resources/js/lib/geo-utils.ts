@@ -37,6 +37,7 @@ export interface SpatialMapItem {
     name: string;
     description: string | null;
     original_filename?: string | null;
+    file_extension?: string;
     feature_count: number;
     total_area_ha: number | null;
     bbox: [number, number, number, number] | null;
@@ -44,6 +45,7 @@ export interface SpatialMapItem {
     uploader_name?: string;
     updated_at?: string;
     geojson_url: string;
+    download_url?: string;
 }
 
 export interface CoordinateCheckResult {

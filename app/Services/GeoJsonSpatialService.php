@@ -94,19 +94,50 @@ class GeoJsonSpatialService
      */
     public function parseAndAnalyzeUploadedFile(UploadedFile $file, ?string $kecamatan = null): array
     {
-        $extension = strtolower(trim($file->getClientOriginalExtension()));
-        $realPath = $file->getRealPath() ?: '';
         $rawContent = $file->get();
         $rawString = is_string($rawContent) ? $rawContent : '';
 
-        // 1. Check if file is KMZ (by .kmz extension or ZIP magic bytes PK\x03\x04)
-        $isZipMagic = strncmp($rawString, "PK\x03\x04", 4) === 0;
+        return $this->parseAndAnalyzeRawContent($rawString, $file->getClientOriginalName(), $kecamatan, $file->getRealPath() ?: null);
+    }
+
+    /**
+     * Parse and analyze raw file content (binary KMZ, XML KML, or GeoJSON string).
+     *
+     * @return array{
+     *     geojson: array<string, mixed>,
+     *     feature_count: int,
+     *     total_area_ha: float,
+     *     bbox: array{0: float, 1: float, 2: float, 3: float}|null,
+     *     source_format: 'KMZ'|'KML'|'GEOJSON'
+     * }
+     */
+    public function parseAndAnalyzeRawContent(string $rawContent, string $filename, ?string $kecamatan = null, ?string $realPath = null): array
+    {
+        $extension = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
+
+        if (trim($rawContent) === '') {
+            throw new InvalidArgumentException('Isi file spasial kosong atau tidak dapat dibaca.');
+        }
+
+        $trimmed = ltrim($rawContent, "\xEF\xBB\xBF \t\n\r\0\x0B");
+        $isJsonContent = str_starts_with($trimmed, '{') || str_starts_with($trimmed, '[');
+
+        // 1. If content is clearly JSON / GeoJSON, parse directly regardless of extension
+        if ($isJsonContent && ($extension === 'geojson' || $extension === 'json' || strncmp($rawContent, "PK\x03\x04", 4) !== 0)) {
+            $analysis = $this->parseAndAnalyzeGeoJson($rawContent, $kecamatan);
+            $analysis['source_format'] = 'GEOJSON';
+
+            return $analysis;
+        }
+
+        // 2. Check if file is KMZ (by .kmz extension or ZIP magic bytes PK\x03\x04)
+        $isZipMagic = strncmp($rawContent, "PK\x03\x04", 4) === 0;
         if ($extension === 'kmz' || $isZipMagic) {
-            $kmlStrings = $this->extractKmlStringsFromKmz($realPath, $rawString);
+            $kmlStrings = $this->extractKmlStringsFromKmz($realPath ?? '', $rawContent);
             $mergedFeatures = [];
 
             foreach ($kmlStrings as $kmlXml) {
-                $converted = $this->convertKmlToGeoJson($kmlXml);
+                $converted = $this->convertKmlToGeoJson($kmlXml, $kecamatan);
                 if (isset($converted['features']) && is_array($converted['features'])) {
                     foreach ($converted['features'] as $feature) {
                         $mergedFeatures[] = $feature;
@@ -129,16 +160,11 @@ class GeoJsonSpatialService
             return $analysis;
         }
 
-        if (trim($rawString) === '') {
-            throw new InvalidArgumentException('Isi file spasial kosong atau tidak dapat dibaca.');
-        }
-
-        // 2. Check if file is KML (by .kml extension or XML/KML tags)
-        $trimmed = ltrim($rawString, "\xEF\xBB\xBF \t\n\r\0\x0B");
+        // 3. Check if file is KML (by .kml extension or XML/KML tags)
         $isXmlContent = str_starts_with($trimmed, '<?xml') || str_starts_with($trimmed, '<kml') || str_contains(substr($trimmed, 0, 512), '<kml');
 
         if ($extension === 'kml' || $isXmlContent) {
-            $converted = $this->convertKmlToGeoJson($rawString);
+            $converted = $this->convertKmlToGeoJson($rawContent, $kecamatan);
             $geoJsonString = (string) json_encode($converted, JSON_UNESCAPED_SLASHES);
 
             $analysis = $this->parseAndAnalyzeGeoJson($geoJsonString, $kecamatan);
@@ -147,8 +173,8 @@ class GeoJsonSpatialService
             return $analysis;
         }
 
-        // 3. Default: Parse as GeoJSON / JSON
-        $analysis = $this->parseAndAnalyzeGeoJson($rawString, $kecamatan);
+        // 4. Default: Parse as GeoJSON / JSON
+        $analysis = $this->parseAndAnalyzeGeoJson($rawContent, $kecamatan);
         $analysis['source_format'] = 'GEOJSON';
 
         return $analysis;
@@ -1020,31 +1046,71 @@ class GeoJsonSpatialService
     }
 
     /**
-     * Load the GeoJSON array for a given SpatialMap model.
+     * Load the GeoJSON array for a given SpatialMap model (supports KMZ, KML, and GeoJSON files).
      *
      * @return array<string, mixed>|null
      */
     public function loadSpatialMapGeoJson(SpatialMap $spatialMap): ?array
     {
+        $content = null;
+        $realPath = null;
+
         if (Storage::disk('public')->exists($spatialMap->file_path)) {
             $content = Storage::disk('public')->get($spatialMap->file_path);
-            if (is_string($content)) {
-                /** @var mixed $decoded */
-                $decoded = json_decode($content, true);
-
-                return is_array($decoded) ? $decoded : null;
+            $realPath = Storage::disk('public')->path($spatialMap->file_path);
+        } else {
+            $fallbackPath = base_path($spatialMap->file_path);
+            if (File::exists($fallbackPath)) {
+                $content = File::get($fallbackPath);
+                $realPath = $fallbackPath;
             }
         }
 
-        $fallbackPath = base_path($spatialMap->file_path);
-        if (File::exists($fallbackPath)) {
-            /** @var mixed $decoded */
-            $decoded = json_decode(File::get($fallbackPath), true);
-
-            return is_array($decoded) ? $decoded : null;
+        if (! is_string($content) || $content === '') {
+            return null;
         }
 
-        return null;
+        $extension = strtolower(pathinfo($spatialMap->file_path, PATHINFO_EXTENSION));
+        $isZipMagic = strncmp($content, "PK\x03\x04", 4) === 0;
+
+        // 1. If stored as KMZ (or ZIP binary)
+        if ($extension === 'kmz' || $isZipMagic) {
+            try {
+                $kmlStrings = $this->extractKmlStringsFromKmz($realPath ?? '', $content);
+                $mergedFeatures = [];
+                foreach ($kmlStrings as $kmlXml) {
+                    $converted = $this->convertKmlToGeoJson($kmlXml, $spatialMap->kecamatan);
+                    if (isset($converted['features']) && is_array($converted['features'])) {
+                        foreach ($converted['features'] as $f) {
+                            $mergedFeatures[] = $f;
+                        }
+                    }
+                }
+
+                return [
+                    'type' => 'FeatureCollection',
+                    'features' => $mergedFeatures,
+                ];
+            } catch (Exception) {
+                return null;
+            }
+        }
+
+        // 2. If stored as KML (or XML)
+        $trimmed = ltrim($content, "\xEF\xBB\xBF \t\n\r\0\x0B");
+        if ($extension === 'kml' || str_starts_with($trimmed, '<?xml') || str_starts_with($trimmed, '<kml')) {
+            try {
+                return $this->convertKmlToGeoJson($content, $spatialMap->kecamatan);
+            } catch (Exception) {
+                return null;
+            }
+        }
+
+        // 3. Default: Parse as GeoJSON
+        /** @var mixed $decoded */
+        $decoded = json_decode($content, true);
+
+        return is_array($decoded) ? $decoded : null;
     }
 
     /**

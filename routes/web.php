@@ -28,6 +28,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('admin/peta', [SpatialMapController::class, 'store'])->name('spatial-maps.store');
     Route::match(['get', 'post'], 'admin/peta/upload-chunk', [SpatialMapController::class, 'uploadChunk'])->name('spatial-maps.upload-chunk');
     Route::post('admin/peta/convert-kmz', [SpatialMapController::class, 'convertKmz'])->name('spatial-maps.convert-kmz');
+    Route::get('admin/peta/{spatialMap}/download', [SpatialMapController::class, 'downloadOriginal'])->name('spatial-maps.download');
     Route::patch('admin/peta/{spatialMap}/toggle', [SpatialMapController::class, 'toggleActive'])->name('spatial-maps.toggle');
     Route::delete('admin/peta/{spatialMap}', [SpatialMapController::class, 'destroy'])->name('spatial-maps.destroy');
 });

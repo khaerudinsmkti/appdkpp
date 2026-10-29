@@ -340,9 +340,14 @@ KML;
         ->and($storedMap->original_filename)->toBe('lp2b_haurgeulis_2028.kmz')
         ->and($storedMap->feature_count)->toBe(1)
         ->and($storedMap->total_area_ha)->toBe(142.85)
-        ->and(str_ends_with($storedMap->file_path, '.geojson'))->toBeTrue();
+        ->and(str_ends_with($storedMap->file_path, '.kmz'))->toBeTrue();
 
     Storage::disk('public')->assertExists($storedMap->file_path);
+
+    // Verify downloading original file returns the exact original file
+    $downloadResponse = $this->get(route('spatial-maps.download', $storedMap));
+    $downloadResponse->assertOk()
+        ->assertHeader('content-disposition', 'attachment; filename=lp2b_haurgeulis_2028.kmz');
 
     // Verify coordinate check works against the KMZ-converted polygon
     $checkResponse = $this->postJson(route('peta.check-coordinate'), [

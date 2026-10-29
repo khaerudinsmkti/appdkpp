@@ -50,7 +50,7 @@ import {
 } from '@/lib/geo-utils';
 import {
     convertSpatialFileInBrowser,
-    encodeGeoJsonIntoChunks,
+    encodeFileIntoChunks,
 } from '@/lib/kmz-converter';
 import {
     destroy as destroySpatialMap,
@@ -136,7 +136,8 @@ export default function AdminSpatialMapsIndex({
         useState<GeoJsonFeatureCollection | null>(null);
     const [showDesaBase, setShowDesaBase] = useState<boolean>(false);
 
-    // State for KMZ / KML / GeoJSON instant conversion & preview before saving
+    // State for KMZ / KML / GeoJSON file upload & preview before saving
+    const [selectedFile, setSelectedFile] = useState<File | null>(null);
     const [convertingFile, setConvertingFile] = useState<boolean>(false);
     const [uploadingChunks, setUploadingChunks] = useState<boolean>(false);
     const [uploadProgressText, setUploadProgressText] = useState<string | null>(
@@ -314,6 +315,7 @@ export default function AdminSpatialMapsIndex({
     const handleSpatialFileChange = async (file: File | null) => {
         setConversionError(null);
         setUploadSuccessMessage(null);
+        setSelectedFile(file);
 
         if (!file) {
             form.setData((prev) => ({
@@ -395,31 +397,11 @@ export default function AdminSpatialMapsIndex({
             setConversionError(
                 err instanceof Error
                     ? err.message
-                    : 'Gagal mengonversi atau membaca file spasial.',
+                    : 'Gagal membaca atau memproses file spasial.',
             );
         } finally {
             setConvertingFile(false);
         }
-    };
-
-    const handleDownloadConvertedGeoJson = () => {
-        if (!convertedPreview) {
-            return;
-        }
-
-        const jsonStr = JSON.stringify(convertedPreview.geojson, null, 2);
-        const blob = new Blob([jsonStr], {
-            type: 'application/geo+json;charset=utf-8',
-        });
-        const url = URL.createObjectURL(blob);
-        const anchor = document.createElement('a');
-        anchor.href = url;
-        anchor.download =
-            convertedPreview.converted_filename || 'hasil_konversi.geojson';
-        document.body.appendChild(anchor);
-        anchor.click();
-        document.body.removeChild(anchor);
-        URL.revokeObjectURL(url);
     };
 
     const handleUploadSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -427,7 +409,7 @@ export default function AdminSpatialMapsIndex({
         setConversionError(null);
         setUploadSuccessMessage(null);
 
-        if (!convertedPreview) {
+        if (!selectedFile || !convertedPreview) {
             setConversionError(
                 'Silakan pilih file .kmz, .kml, atau .geojson yang valid terlebih dahulu.',
             );
@@ -435,19 +417,19 @@ export default function AdminSpatialMapsIndex({
         }
 
         setUploadingChunks(true);
-        setUploadProgressText('Menyiapkan & mengompresi poligon GeoJSON...');
+        setUploadProgressText('Menyiapkan file peta untuk diunggah...');
 
         try {
-            const uploadId = `kmz_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
-            const { encoding, chunks } = await encodeGeoJsonIntoChunks(
-                convertedPreview.geojson,
+            const uploadId = `map_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+            const { encoding, chunks } = await encodeFileIntoChunks(
+                selectedFile,
                 3500,
             );
 
             for (let i = 0; i < chunks.length; i++) {
                 const pct = Math.round(((i + 1) / chunks.length) * 100);
                 setUploadProgressText(
-                    `Mengunggah data peta ke server... (${pct}% — Bagian ${i + 1}/${chunks.length})`,
+                    `Mengunggah file asli ke server... (${pct}% — Bagian ${i + 1}/${chunks.length})`,
                 );
 
                 const chunkParams = new URLSearchParams({
@@ -478,7 +460,7 @@ export default function AdminSpatialMapsIndex({
                 }
             }
 
-            setUploadProgressText('Menyimpan peta ke database...');
+            setUploadProgressText('Menyimpan file peta ke database...');
 
             const finalParams = new URLSearchParams({
                 finalize: '1',
@@ -490,9 +472,7 @@ export default function AdminSpatialMapsIndex({
                 description: form.data.description,
                 is_active: form.data.is_active ? '1' : '0',
                 replace_existing: form.data.replace_existing ? '1' : '0',
-                original_filename:
-                    form.data.original_filename ||
-                    convertedPreview.converted_filename,
+                original_filename: selectedFile.name,
                 source_format: convertedPreview.source_format,
                 payload_encoding: encoding,
             });
@@ -519,7 +499,10 @@ export default function AdminSpatialMapsIndex({
                 );
             }
 
-            const savedSummary = `Berhasil! Peta ${form.data.type} Kec. ${form.data.kecamatan} Tahun ${form.data.year} (${convertedPreview.feature_count} poligon, ±${convertedPreview.total_area_ha.toLocaleString('id-ID')} Ha) berhasil dikonversi dari ${convertedPreview.source_format} ke GeoJSON dan disimpan ke database.`;
+            const extLabel = (
+                selectedFile.name.split('.').pop() || 'KMZ'
+            ).toUpperCase();
+            const savedSummary = `Berhasil! File ${selectedFile.name} (Peta ${form.data.type} Kec. ${form.data.kecamatan} Tahun ${form.data.year} — ${convertedPreview.feature_count} poligon, ±${convertedPreview.total_area_ha.toLocaleString('id-ID')} Ha) berhasil disimpan sesuai format aslinya (.${extLabel}) ke database.`;
 
             form.setData((prev) => ({
                 ...prev,
@@ -528,6 +511,7 @@ export default function AdminSpatialMapsIndex({
                 geojson_payload: '',
                 original_filename: '',
             }));
+            setSelectedFile(null);
             setConvertedPreview(null);
             setIsPreviewingConvertedFile(false);
             setConversionError(null);
@@ -705,7 +689,7 @@ export default function AdminSpatialMapsIndex({
                                                 className="gap-1"
                                             >
                                                 <RefreshCw className="size-3" />
-                                                Pratinjau Hasil Konversi{' '}
+                                                Pratinjau File Baru{' '}
                                                 {
                                                     convertedPreview.source_format
                                                 }{' '}
@@ -716,7 +700,7 @@ export default function AdminSpatialMapsIndex({
                                 <CardDescription className="text-xs">
                                     {isPreviewingConvertedFile &&
                                     convertedPreview
-                                        ? `Menampilkan pratinjau file ${convertedPreview.source_format} yang dikonversi ke GeoJSON: ${form.data.name} — Kec. ${form.data.kecamatan} (${convertedPreview.feature_count} poligon, ±${convertedPreview.total_area_ha.toLocaleString('id-ID')} Ha)`
+                                        ? `Menampilkan pratinjau file ${convertedPreview.source_format}: ${form.data.name} — Kec. ${form.data.kecamatan} (${convertedPreview.feature_count} poligon, ±${convertedPreview.total_area_ha.toLocaleString('id-ID')} Ha)`
                                         : selectedPreviewMap
                                           ? `Menampilkan: ${selectedPreviewMap.name} — Kec. ${selectedPreviewMap.kecamatan} (${selectedPreviewMap.feature_count} poligon)`
                                           : 'Menampilkan batas administrasi Kecamatan dan Desa Kabupaten Indramayu'}
@@ -808,7 +792,7 @@ export default function AdminSpatialMapsIndex({
                     </CardContent>
                 </Card>
 
-                {/* Upload & Convert KMZ / KML / GeoJSON per Kecamatan Card (Full 1-Column) */}
+                {/* Upload KMZ / KML / GeoJSON per Kecamatan Card (Full 1-Column) */}
                 <Card className="w-full">
                     <CardHeader className="border-b border-border pb-4">
                         <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
@@ -818,11 +802,10 @@ export default function AdminSpatialMapsIndex({
                                 </div>
                                 <div>
                                     <CardTitle className="text-base">
-                                        Konversi KMZ & Unggah Peta Spasial per
-                                        Kecamatan (LP2B / LSD)
+                                        Unggah Peta Spasial per Kecamatan (LP2B / LSD)
                                     </CardTitle>
                                     <CardDescription className="text-xs">
-                                        Unggah langsung file{' '}
+                                        Unggah file{' '}
                                         <strong className="text-foreground">
                                             .kmz
                                         </strong>
@@ -834,15 +817,12 @@ export default function AdminSpatialMapsIndex({
                                         <strong className="text-foreground">
                                             .geojson
                                         </strong>
-                                        . Sistem akan otomatis mengonversi file
-                                        KMZ/KML menjadi GeoJSON standar,
-                                        menampilkan pratinjau di peta atas, dan
-                                        menyimpannya.
+                                        . File disimpan sesuai format aslinya tanpa konversi server. Sistem membaca poligon secara otomatis untuk pratinjau peta dan pengecekan koordinat.
                                     </CardDescription>
                                 </div>
                             </div>
                             <Badge variant="info" className="w-fit font-mono">
-                                Mendukung: .KMZ · .KML · .GEOJSON
+                                Format Asli: .KMZ · .KML · .GEOJSON
                             </Badge>
                         </div>
                     </CardHeader>
@@ -1001,8 +981,7 @@ export default function AdminSpatialMapsIndex({
                                         <div className="flex items-center gap-2 rounded-[6px] border border-primary/30 bg-primary/5 px-3 py-2 text-xs text-primary">
                                             <Spinner className="size-3.5" />
                                             <span>
-                                                Mengonversi file KMZ/KML ke
-                                                GeoJSON & menganalisis poligon
+                                                Membaca file & menganalisis poligon
                                                 lahan...
                                             </span>
                                         </div>
@@ -1015,10 +994,10 @@ export default function AdminSpatialMapsIndex({
                                                         variant="success"
                                                         className="text-[10px]"
                                                     >
-                                                        {convertedPreview.source_format !==
-                                                        'GEOJSON'
-                                                            ? `${convertedPreview.source_format} → GEOJSON BERHASIL`
-                                                            : 'GEOJSON VALID'}
+                                                        FORMAT ASLI:{' '}
+                                                        {
+                                                            convertedPreview.source_format
+                                                        }
                                                     </Badge>
                                                     <span className="font-mono text-xs font-semibold text-foreground">
                                                         {
@@ -1035,32 +1014,20 @@ export default function AdminSpatialMapsIndex({
                                                     </span>
                                                 </div>
                                                 <p className="text-[11px] text-muted-foreground">
-                                                    File siap diunggah sebagai
-                                                    layer{' '}
+                                                    File{' '}
+                                                    <strong>
+                                                        {selectedFile?.name}
+                                                    </strong>{' '}
+                                                    siap disimpan sesuai format aslinya ke database sebagai layer{' '}
                                                     <strong>
                                                         {form.data.type}
                                                     </strong>{' '}
                                                     Kec.{' '}
                                                     <strong>
                                                         {form.data.kecamatan}
-                                                    </strong>{' '}
-                                                    atau diunduh sebagai file
-                                                    .geojson.
+                                                    </strong>
+                                                    .
                                                 </p>
-                                            </div>
-                                            <div className="flex shrink-0 items-center gap-1.5">
-                                                <Button
-                                                    type="button"
-                                                    size="sm"
-                                                    variant="outline"
-                                                    onClick={
-                                                        handleDownloadConvertedGeoJson
-                                                    }
-                                                    className="h-8 gap-1.5 text-xs"
-                                                >
-                                                    <Download className="size-3.5" />
-                                                    Unduh .GeoJSON
-                                                </Button>
                                             </div>
                                         </div>
                                     )}
@@ -1149,12 +1116,7 @@ export default function AdminSpatialMapsIndex({
                                     )}
                                     {uploadingChunks
                                         ? 'Menyimpan ke Database...'
-                                        : convertedPreview?.source_format ===
-                                                'KMZ' ||
-                                            convertedPreview?.source_format ===
-                                                'KML'
-                                          ? `Konversi & Unggah ${form.data.type} Kec. ${form.data.kecamatan}`
-                                          : `Unggah Peta ${form.data.type} Kec. ${form.data.kecamatan}`}
+                                        : `Unggah & Simpan File ${selectedFile ? '.' + (selectedFile.name.split('.').pop() || 'KMZ').toUpperCase() : ''} ke Database`}
                                 </Button>
                             </div>
                         </form>
@@ -1167,10 +1129,10 @@ export default function AdminSpatialMapsIndex({
                         <div className="flex flex-col justify-between gap-4 xl:flex-row xl:items-center">
                             <div>
                                 <CardTitle className="text-lg">
-                                    Daftar File GeoJSON LP2B & LSD per Kecamatan
+                                    Daftar File Peta LP2B & LSD per Kecamatan
                                 </CardTitle>
                                 <CardDescription className="text-xs">
-                                    Kelola file GeoJSON per Kecamatan yang
+                                    Kelola file peta LP2B dan LSD per Kecamatan yang
                                     diperbarui setiap tahun beserta status
                                     penayangannya di dashboard publik.
                                 </CardDescription>
@@ -1251,8 +1213,8 @@ export default function AdminSpatialMapsIndex({
                         {filteredMaps.length === 0 ? (
                             <EmptyState
                                 icon={FileCode2}
-                                title="Belum Ada File GeoJSON pada Filter Ini"
-                                description="Silakan unggah file GeoJSON LP2B atau LSD untuk Kecamatan terkait menggunakan formulir di atas."
+                                title="Belum Ada File Peta pada Filter Ini"
+                                description="Silakan unggah file peta LP2B atau LSD untuk Kecamatan terkait menggunakan formulir di atas."
                             />
                         ) : (
                             <div className="space-y-4">
@@ -1294,6 +1256,12 @@ export default function AdminSpatialMapsIndex({
                                                             className="font-mono"
                                                         >
                                                             TAHUN {map.year}
+                                                        </Badge>
+                                                        <Badge
+                                                            variant="outline"
+                                                            className="font-mono uppercase text-muted-foreground"
+                                                        >
+                                                            .{map.file_extension || 'KMZ'}
                                                         </Badge>
                                                         {map.is_active ? (
                                                             <Badge
@@ -1395,6 +1363,25 @@ export default function AdminSpatialMapsIndex({
                                                             ? 'Nonaktifkan'
                                                             : 'Aktifkan'}
                                                     </Button>
+
+                                                    {map.download_url && (
+                                                        <Button
+                                                            type="button"
+                                                            size="sm"
+                                                            variant="outline"
+                                                            asChild
+                                                        >
+                                                            <a
+                                                                href={
+                                                                    map.download_url
+                                                                }
+                                                                download
+                                                            >
+                                                                <Download className="size-3.5" />
+                                                                Unduh .{map.file_extension || 'KMZ'}
+                                                            </a>
+                                                        </Button>
+                                                    )}
 
                                                     <Button
                                                         type="button"

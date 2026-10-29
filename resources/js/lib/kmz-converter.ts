@@ -874,3 +874,39 @@ export async function encodeGeoJsonIntoChunks(
         chunks,
     };
 }
+
+/**
+ * Read any File (.kmz, .kml, .geojson) as raw bytes and split into URL-safe Base64 chunks
+ * so the exact original file format and bytes are preserved without conversion on the server.
+ */
+export async function encodeFileIntoChunks(
+    file: File,
+    maxChunkChars = 3500,
+): Promise<{
+    encoding: 'deflate-b64' | 'raw-b64';
+    chunks: string[];
+}> {
+    const buffer = await file.arrayBuffer();
+    const bytes = new Uint8Array(buffer);
+
+    let binaryStr = '';
+    const blockSize = 8192;
+    for (let i = 0; i < bytes.length; i += blockSize) {
+        const slice = bytes.subarray(i, i + blockSize);
+        binaryStr += String.fromCharCode(...slice);
+    }
+
+    const base64UrlSafe = btoa(binaryStr)
+        .replace(/\+/g, '-')
+        .replace(/\//g, '_');
+
+    const chunks: string[] = [];
+    for (let i = 0; i < base64UrlSafe.length; i += maxChunkChars) {
+        chunks.push(base64UrlSafe.slice(i, i + maxChunkChars));
+    }
+
+    return {
+        encoding: 'raw-b64',
+        chunks,
+    };
+}
