@@ -16,6 +16,7 @@ use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 use InvalidArgumentException;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class SpatialMapController extends Controller
 {
@@ -426,7 +427,7 @@ class SpatialMapController extends Controller
     /**
      * Download the original uploaded spatial file (.kmz, .kml, .geojson).
      */
-    public function downloadOriginal(SpatialMap $spatialMap): \Symfony\Component\HttpFoundation\BinaryFileResponse|\Illuminate\Http\Response
+    public function downloadOriginal(SpatialMap $spatialMap): BinaryFileResponse|\Illuminate\Http\Response
     {
         if (! Storage::disk('public')->exists($spatialMap->file_path)) {
             abort(404, 'File peta tidak ditemukan di penyimpanan server.');

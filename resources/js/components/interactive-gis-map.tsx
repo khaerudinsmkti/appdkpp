@@ -1,6 +1,8 @@
 import {
+    Calendar,
     Eye,
     EyeOff,
+    Filter,
     Globe,
     Layers,
     Loader2,
@@ -11,9 +13,18 @@ import {
     Maximize2,
     Minimize,
     Satellite,
+    SlidersHorizontal,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
+import { Spinner } from '@/components/ui/spinner';
 import {
     type GeoJsonFeature,
     type GeoJsonFeatureCollection,
@@ -71,6 +82,25 @@ interface LeafletLayerGroup {
     remove: () => void;
 }
 
+interface LeafletCircleMarker {
+    addTo: (group: LeafletLayerGroup) => LeafletCircleMarker;
+    bindPopup: (
+        html: string,
+        options?: Record<string, unknown>,
+    ) => LeafletCircleMarker;
+    setPopupContent: (html: string) => LeafletCircleMarker;
+    openPopup: () => LeafletCircleMarker;
+    setLatLng: (latlng: [number, number]) => LeafletCircleMarker;
+    on: (event: string, handler: (e: unknown) => void) => LeafletCircleMarker;
+    remove: () => void;
+}
+
+interface LeafletCircle {
+    addTo: (group: LeafletLayerGroup) => LeafletCircle;
+    setLatLng: (latlng: [number, number]) => LeafletCircle;
+    remove: () => void;
+}
+
 interface LeafletNamespace {
     map: (
         element: HTMLElement,
@@ -93,16 +123,14 @@ interface LeafletNamespace {
     circleMarker: (
         latlng: [number, number],
         options?: Record<string, unknown>,
-    ) => {
-        addTo: (group: LeafletLayerGroup) => {
-            bindPopup: (html: string) => { openPopup: () => void };
-        };
-    };
+    ) => LeafletCircleMarker;
     circle: (
         latlng: [number, number],
         options?: Record<string, unknown>,
-    ) => {
-        addTo: (group: LeafletLayerGroup) => void;
+    ) => LeafletCircle;
+    DomEvent?: {
+        stopPropagation: (e: unknown) => void;
+        stop: (e: unknown) => void;
     };
 }
 
@@ -131,9 +159,27 @@ export interface InteractiveGisMapProps {
     checkedCoordinate: { latitude: number; longitude: number } | null;
     checkSummaryHtml?: string;
     onSelectCoordinate?: (latitude: number, longitude: number) => void;
+    autoCenterCheckedCoordinate?: boolean;
     initialView?: 'indonesia' | 'indramayu';
     heightClassName?: string;
     loadingLayer?: LayerLoadingProgress | null;
+
+    // Fullscreen Filter Layer Controls:
+    onToggleLp2b?: () => void;
+    onToggleLsd?: () => void;
+    onToggleKecamatan?: () => void;
+    onToggleDesa?: () => void;
+    onSelectKecamatan?: (kecamatan: string) => void;
+    onSelectYear?: (year: number) => void;
+    selectedYear?: number;
+    availableYears?: number[];
+    kecamatanOptions?: string[];
+    loadingLp2b?: boolean;
+    loadingLsd?: boolean;
+    activeLp2bCount?: number;
+    activeLsdCount?: number;
+    totalLp2bPolygons?: number;
+    totalLsdPolygons?: number;
 }
 
 const INDONESIA_CENTER: [number, number] = [-2.5489, 118.0149];
@@ -154,9 +200,25 @@ export default function InteractiveGisMap({
     checkedCoordinate,
     checkSummaryHtml,
     onSelectCoordinate,
+    autoCenterCheckedCoordinate = false,
     initialView = 'indramayu',
     heightClassName = 'h-[560px] lg:h-[640px]',
     loadingLayer,
+    onToggleLp2b,
+    onToggleLsd,
+    onToggleKecamatan,
+    onToggleDesa,
+    onSelectKecamatan,
+    onSelectYear,
+    selectedYear,
+    availableYears = [],
+    kecamatanOptions = [],
+    loadingLp2b = false,
+    loadingLsd = false,
+    activeLp2bCount,
+    activeLsdCount,
+    totalLp2bPolygons,
+    totalLsdPolygons,
 }: InteractiveGisMapProps) {
     const fullscreenWrapperRef = useRef<HTMLDivElement | null>(null);
     const mapContainerRef = useRef<HTMLDivElement | null>(null);
@@ -165,7 +227,39 @@ export default function InteractiveGisMap({
     const labelLayerRef = useRef<{ remove: () => void } | null>(null);
     const layersGroupRef = useRef<LeafletLayerGroup | null>(null);
     const markerGroupRef = useRef<LeafletLayerGroup | null>(null);
+    const activeMarkerRef = useRef<LeafletCircleMarker | null>(null);
+    const activePulseCircleRef = useRef<LeafletCircle | null>(null);
+    const lastMarkerCoordKeyRef = useRef<string | null>(null);
     const hasAutoFittedIndramayuRef = useRef<boolean>(false);
+    const lastCenteredCoordRef = useRef<string | null>(null);
+
+    const lastClickTimeRef = useRef<number>(0);
+    const lastClickedCoordRef = useRef<string>('');
+
+    const dispatchMapClick = useCallback((lat: number, lng: number) => {
+        const now = Date.now();
+        const coordKey = `${lat.toFixed(6)},${lng.toFixed(6)}`;
+
+        // Debounce identical rapid clicks within 80ms (e.g. from polygon layer + map bubbling)
+        if (
+            now - lastClickTimeRef.current < 80 &&
+            lastClickedCoordRef.current === coordKey
+        ) {
+            return;
+        }
+
+        lastClickTimeRef.current = now;
+        lastClickedCoordRef.current = coordKey;
+
+        if (onSelectCoordRef.current) {
+            onSelectCoordRef.current(lat, lng);
+        }
+    }, []);
+
+    const [fullscreenFiltersOpen, setFullscreenFiltersOpen] =
+        useState<boolean>(true);
+    const [fullscreenMapControlsOpen, setFullscreenMapControlsOpen] =
+        useState<boolean>(false);
 
     const [leafletReady, setLeafletReady] = useState<boolean>(
         () => typeof window !== 'undefined' && Boolean(window.L),
@@ -250,11 +344,9 @@ export default function InteractiveGisMap({
         const markerGroup = L.layerGroup().addTo(map);
 
         map.on('click', (event) => {
-            if (onSelectCoordRef.current) {
-                const lat = Number(event.latlng.lat.toFixed(6));
-                const lng = Number(event.latlng.lng.toFixed(6));
-                onSelectCoordRef.current(lat, lng);
-            }
+            const lat = Number(event.latlng.lat.toFixed(6));
+            const lng = Number(event.latlng.lng.toFixed(6));
+            dispatchMapClick(lat, lng);
         });
 
         mapInstanceRef.current = map;
@@ -266,16 +358,22 @@ export default function InteractiveGisMap({
             mapInstanceRef.current = null;
             layersGroupRef.current = null;
             markerGroupRef.current = null;
+            activeMarkerRef.current = null;
+            activePulseCircleRef.current = null;
+            lastMarkerCoordKeyRef.current = null;
             tileLayerRef.current = null;
             labelLayerRef.current = null;
         };
-    }, [leafletReady, initialView]);
+    }, [leafletReady, initialView, dispatchMapClick]);
 
     // Sync Fullscreen API state & recalculate Leaflet size when toggling fullscreen
     useEffect(() => {
         const handleFullscreenChange = () => {
             const isBrowserFs = Boolean(document.fullscreenElement);
             setIsFullscreen(isBrowserFs);
+            if (isBrowserFs) {
+                setFullscreenMapControlsOpen(false);
+            }
             window.setTimeout(() => {
                 mapInstanceRef.current?.invalidateSize({ animate: true });
             }, 100);
@@ -313,6 +411,7 @@ export default function InteractiveGisMap({
 
         if (!isFullscreen) {
             setIsFullscreen(true);
+            setFullscreenMapControlsOpen(false);
             if (wrapper.requestFullscreen) {
                 try {
                     await wrapper.requestFullscreen();
@@ -476,7 +575,10 @@ export default function InteractiveGisMap({
                 onEachFeature: (
                     feature: GeoJsonFeature,
                     layer: {
-                        bindPopup: (html: string) => void;
+                        bindTooltip?: (
+                            html: string,
+                            options?: Record<string, unknown>,
+                        ) => void;
                         on: (
                             ev: string,
                             cb: (e: {
@@ -503,21 +605,21 @@ export default function InteractiveGisMap({
                     const tahun = String(
                         feature?.properties?.TAHUN_PETA ?? 'Aktif',
                     );
-                    layer.bindPopup(
-                        `<div style="font-family: Roboto, sans-serif; min-width: 210px;">
-                            <div style="display: inline-block; background: rgba(66,133,244,0.12); color: #4285F4; font-weight: 700; font-size: 11px; padding: 2px 8px; border-radius: 999px;">KAWASAN LSD (${tahun})</div>
-                            <div style="font-size: 14px; font-weight: 700; color: #202124; margin-top: 6px;">Lahan Sawah yang Dilindungi</div>
-                            <div style="font-size: 12px; color: #3C4043; margin-top: 2px;">Desa ${desa}, Kec. ${kec}</div>
-                            <div style="font-size: 12px; color: #5F6368; margin-top: 4px; font-family: 'JetBrains Mono', monospace;">Estimasi Luas: ${luas} Ha</div>
-                        </div>`,
-                    );
+
+                    if (typeof layer.bindTooltip === 'function') {
+                        layer.bindTooltip(
+                            `<div style="font-family: Roboto, sans-serif; font-size: 11px;">
+                                <strong style="color: #4285F4;">LSD (${tahun})</strong>: Desa ${desa}, Kec. ${kec}${luas !== '-' ? ` (${luas} Ha)` : ''}
+                            </div>`,
+                            { sticky: true, direction: 'top', opacity: 0.95 },
+                        );
+                    }
+
                     layer.on('click', (e) => {
-                        if (onSelectCoordRef.current) {
-                            onSelectCoordRef.current(
-                                Number(e.latlng.lat.toFixed(6)),
-                                Number(e.latlng.lng.toFixed(6)),
-                            );
-                        }
+                        dispatchMapClick(
+                            Number(e.latlng.lat.toFixed(6)),
+                            Number(e.latlng.lng.toFixed(6)),
+                        );
                     });
                 },
             }).addTo(group);
@@ -536,7 +638,10 @@ export default function InteractiveGisMap({
                 onEachFeature: (
                     feature: GeoJsonFeature,
                     layer: {
-                        bindPopup: (html: string) => void;
+                        bindTooltip?: (
+                            html: string,
+                            options?: Record<string, unknown>,
+                        ) => void;
                         on: (
                             ev: string,
                             cb: (e: {
@@ -563,21 +668,21 @@ export default function InteractiveGisMap({
                     const tahun = String(
                         feature?.properties?.TAHUN_PETA ?? 'Aktif',
                     );
-                    layer.bindPopup(
-                        `<div style="font-family: Roboto, sans-serif; min-width: 210px;">
-                            <div style="display: inline-block; background: rgba(52,168,83,0.14); color: #34A853; font-weight: 700; font-size: 11px; padding: 2px 8px; border-radius: 999px;">KAWASAN LP2B (${tahun})</div>
-                            <div style="font-size: 14px; font-weight: 700; color: #202124; margin-top: 6px;">Lahan Pertanian Pangan Berkelanjutan</div>
-                            <div style="font-size: 12px; color: #3C4043; margin-top: 2px;">Desa ${desa}, Kec. ${kec}</div>
-                            <div style="font-size: 12px; color: #5F6368; margin-top: 4px; font-family: 'JetBrains Mono', monospace;">Estimasi Luas: ${luas} Ha</div>
-                        </div>`,
-                    );
+
+                    if (typeof layer.bindTooltip === 'function') {
+                        layer.bindTooltip(
+                            `<div style="font-family: Roboto, sans-serif; font-size: 11px;">
+                                <strong style="color: #1E7E34;">LP2B (${tahun})</strong>: Desa ${desa}, Kec. ${kec}${luas !== '-' ? ` (${luas} Ha)` : ''}
+                            </div>`,
+                            { sticky: true, direction: 'top', opacity: 0.95 },
+                        );
+                    }
+
                     layer.on('click', (e) => {
-                        if (onSelectCoordRef.current) {
-                            onSelectCoordRef.current(
-                                Number(e.latlng.lat.toFixed(6)),
-                                Number(e.latlng.lng.toFixed(6)),
-                            );
-                        }
+                        dispatchMapClick(
+                            Number(e.latlng.lat.toFixed(6)),
+                            Number(e.latlng.lng.toFixed(6)),
+                        );
                     });
                 },
             }).addTo(group);
@@ -611,7 +716,10 @@ export default function InteractiveGisMap({
                 onEachFeature: (
                     feature: GeoJsonFeature,
                     layer: {
-                        bindPopup: (html: string) => void;
+                        bindTooltip?: (
+                            html: string,
+                            options?: Record<string, unknown>,
+                        ) => void;
                         on: (
                             ev: string,
                             cb: (e: {
@@ -623,21 +731,21 @@ export default function InteractiveGisMap({
                     const desa = String(feature?.properties?.DESA ?? '-');
                     const kec = String(feature?.properties?.KECAMATAN ?? '-');
                     const luas = String(feature?.properties?.Luas_Ha ?? '-');
-                    layer.bindPopup(
-                        `<div style="font-family: Roboto, sans-serif; min-width: 190px;">
-                            <div style="font-size: 11px; font-weight: 600; color: #00BCD4; text-transform: uppercase;">Wilayah Desa</div>
-                            <div style="font-size: 15px; font-weight: 700; color: #202124; margin-top: 2px;">Desa ${desa}</div>
-                            <div style="font-size: 12px; color: #3C4043;">Kecamatan ${kec}</div>
-                            <div style="font-size: 12px; color: #5F6368; margin-top: 4px; font-family: 'JetBrains Mono', monospace;">Luas: ${luas} Ha</div>
-                        </div>`,
-                    );
+
+                    if (typeof layer.bindTooltip === 'function') {
+                        layer.bindTooltip(
+                            `<div style="font-family: Roboto, sans-serif; font-size: 11px;">
+                                <strong style="color: #00838F;">Desa ${desa}</strong>, Kec. ${kec}${luas !== '-' ? ` (${luas} Ha)` : ''}
+                            </div>`,
+                            { sticky: true, direction: 'top', opacity: 0.95 },
+                        );
+                    }
+
                     layer.on('click', (e) => {
-                        if (onSelectCoordRef.current) {
-                            onSelectCoordRef.current(
-                                Number(e.latlng.lat.toFixed(6)),
-                                Number(e.latlng.lng.toFixed(6)),
-                            );
-                        }
+                        dispatchMapClick(
+                            Number(e.latlng.lat.toFixed(6)),
+                            Number(e.latlng.lng.toFixed(6)),
+                        );
                     });
                 },
             }).addTo(group);
@@ -671,7 +779,10 @@ export default function InteractiveGisMap({
                 onEachFeature: (
                     feature: GeoJsonFeature,
                     layer: {
-                        bindPopup: (html: string) => void;
+                        bindTooltip?: (
+                            html: string,
+                            options?: Record<string, unknown>,
+                        ) => void;
                         on: (
                             ev: string,
                             cb: (e: {
@@ -684,20 +795,21 @@ export default function InteractiveGisMap({
                         feature?.properties?.nmkec ?? 'Kecamatan',
                     );
                     const idkec = String(feature?.properties?.idkec ?? '-');
-                    layer.bindPopup(
-                        `<div style="font-family: Roboto, sans-serif; min-width: 180px;">
-                            <div style="font-size: 11px; font-weight: 600; color: #5F6368; text-transform: uppercase;">Batas Administrasi Kecamatan</div>
-                            <div style="font-size: 15px; font-weight: 700; color: #202124; margin-top: 2px;">KEC. ${nmkec}</div>
-                            <div style="font-size: 12px; color: #3C4043; margin-top: 4px; font-family: 'JetBrains Mono', monospace;">Kode BPS: ${idkec}</div>
-                        </div>`,
-                    );
+
+                    if (typeof layer.bindTooltip === 'function') {
+                        layer.bindTooltip(
+                            `<div style="font-family: Roboto, sans-serif; font-size: 11px;">
+                                <strong>KEC. ${nmkec}</strong> (BPS: ${idkec})
+                            </div>`,
+                            { sticky: true, direction: 'top', opacity: 0.95 },
+                        );
+                    }
+
                     layer.on('click', (e) => {
-                        if (onSelectCoordRef.current) {
-                            onSelectCoordRef.current(
-                                Number(e.latlng.lat.toFixed(6)),
-                                Number(e.latlng.lng.toFixed(6)),
-                            );
-                        }
+                        dispatchMapClick(
+                            Number(e.latlng.lat.toFixed(6)),
+                            Number(e.latlng.lng.toFixed(6)),
+                        );
                     });
                 },
             }).addTo(group);
@@ -714,6 +826,7 @@ export default function InteractiveGisMap({
         showLsd,
         selectedKecamatan,
         basemap,
+        dispatchMapClick,
     ]);
 
     // Smoothly zoom to selected Kecamatan when changed
@@ -756,7 +869,7 @@ export default function InteractiveGisMap({
         }
     }, [selectedKecamatan, kecamatanGeoJson, leafletReady]);
 
-    // Render User Checked Coordinate Marker & Smoothly Pan to it
+    // Render User Checked Coordinate Marker & Optional Smooth Pan to it
     useEffect(() => {
         if (!leafletReady || !markerGroupRef.current || !window.L) {
             return;
@@ -764,24 +877,24 @@ export default function InteractiveGisMap({
 
         const L = window.L;
         const markerGroup = markerGroupRef.current;
-        markerGroup.clearLayers();
 
         if (!checkedCoordinate) {
+            if (activeMarkerRef.current) {
+                activeMarkerRef.current.remove();
+                activeMarkerRef.current = null;
+            }
+            if (activePulseCircleRef.current) {
+                activePulseCircleRef.current.remove();
+                activePulseCircleRef.current = null;
+            }
+            lastMarkerCoordKeyRef.current = null;
+            lastCenteredCoordRef.current = null;
             return;
         }
 
         const { latitude, longitude } = checkedCoordinate;
+        const coordKey = `${latitude.toFixed(6)},${longitude.toFixed(6)}`;
 
-        // Outer accuracy pulse ring
-        L.circle([latitude, longitude], {
-            radius: 250,
-            color: '#EA4335',
-            weight: 1.5,
-            fillColor: '#EA4335',
-            fillOpacity: 0.15,
-        }).addTo(markerGroup);
-
-        // Pin center marker
         const popupContent =
             checkSummaryHtml ||
             `<div style="font-family: Roboto, sans-serif; min-width: 190px;">
@@ -791,18 +904,64 @@ export default function InteractiveGisMap({
                 </div>
             </div>`;
 
-        L.circleMarker([latitude, longitude], {
-            radius: 9,
-            color: '#FFFFFF',
-            weight: 2.5,
-            fillColor: '#EA4335',
-            fillOpacity: 1,
-        })
-            .addTo(markerGroup)
-            .bindPopup(popupContent)
-            .openPopup();
+        // Check if marker already exists on map
+        if (activeMarkerRef.current && activePulseCircleRef.current) {
+            if (lastMarkerCoordKeyRef.current !== coordKey) {
+                // Coordinate actually changed -> update positions smoothly
+                lastMarkerCoordKeyRef.current = coordKey;
+                activePulseCircleRef.current.setLatLng([latitude, longitude]);
+                activeMarkerRef.current.setLatLng([latitude, longitude]);
+                activeMarkerRef.current.setPopupContent(popupContent);
+                activeMarkerRef.current.openPopup();
+            } else {
+                // Same coordinate (e.g. checkSummaryHtml updated by server verification) -> update popup content only!
+                activeMarkerRef.current.setPopupContent(popupContent);
+            }
+        } else {
+            // First time creating marker: clear and create single authoritative pin
+            markerGroup.clearLayers();
+            lastMarkerCoordKeyRef.current = coordKey;
 
-        if (mapInstanceRef.current) {
+            // Outer decorative accuracy pulse ring (interactive: false so clicks pass through)
+            const pulseCircle = L.circle([latitude, longitude], {
+                radius: 250,
+                color: '#EA4335',
+                weight: 1.5,
+                fillColor: '#EA4335',
+                fillOpacity: 0.15,
+            });
+            pulseCircle.addTo(markerGroup);
+            activePulseCircleRef.current = pulseCircle;
+
+            // Pin center marker with autoPan: false so Leaflet never forcibly pans the viewport
+            const centerMarker = L.circleMarker([latitude, longitude], {
+                radius: 9,
+                color: '#FFFFFF',
+                weight: 2.5,
+                fillColor: '#EA4335',
+                fillOpacity: 1,
+            });
+            centerMarker
+                .addTo(markerGroup)
+                .bindPopup(popupContent, { autoPan: false })
+                .openPopup();
+
+            centerMarker.on('click', (e: unknown) => {
+                if (window.L?.DomEvent) {
+                    window.L.DomEvent.stopPropagation(e);
+                }
+            });
+
+            activeMarkerRef.current = centerMarker;
+        }
+
+        // Only pan/center map if explicitly requested (e.g. from manual input form / GPS HP)
+        if (
+            autoCenterCheckedCoordinate &&
+            mapInstanceRef.current &&
+            lastCenteredCoordRef.current !== coordKey
+        ) {
+            lastCenteredCoordRef.current = coordKey;
             const currentZoom =
                 typeof mapInstanceRef.current.getZoom === 'function'
                     ? mapInstanceRef.current.getZoom()
@@ -822,8 +981,15 @@ export default function InteractiveGisMap({
                 });
             }
             setActiveView('indramayu');
+        } else if (!autoCenterCheckedCoordinate) {
+            lastCenteredCoordRef.current = coordKey;
         }
-    }, [checkedCoordinate, checkSummaryHtml, leafletReady]);
+    }, [
+        checkedCoordinate,
+        checkSummaryHtml,
+        leafletReady,
+        autoCenterCheckedCoordinate,
+    ]);
 
     const handleFocusIndonesia = () => {
         setActiveView('indonesia');
@@ -894,7 +1060,7 @@ export default function InteractiveGisMap({
 
                 {/* Center-Top Floating Progress HUD Card */}
                 {loadingLayer && (
-                    <div className="shadow-material pointer-events-auto absolute top-3.5 left-1/2 z-[1001] flex -translate-x-1/2 items-center gap-3 rounded-full border border-border bg-card/95 px-4 py-2 backdrop-blur-md transition-all animate-in fade-in slide-in-from-top-2">
+                    <div className="shadow-material pointer-events-auto absolute top-16 left-1/2 z-[1001] flex -translate-x-1/2 items-center gap-3 rounded-full border border-border bg-card/95 px-4 py-2 backdrop-blur-md transition-all animate-in fade-in slide-in-from-top-2">
                         <div
                             className="flex size-7 items-center justify-center rounded-full"
                             style={{
@@ -948,102 +1114,382 @@ export default function InteractiveGisMap({
                     </div>
                 )}
 
-                {/* Top-Right Floating Map Controls (z-[1000] inside isolated container so it stays above Leaflet panes) */}
-                <div className="shadow-material pointer-events-auto absolute top-3 right-3 z-[1000] flex flex-wrap items-center gap-1.5 rounded-[8px] border border-border bg-card/95 p-1.5 backdrop-blur-sm">
-                    <Button
-                        type="button"
-                        size="sm"
-                        variant={
-                            activeView === 'indramayu' ? 'default' : 'ghost'
-                        }
-                        onClick={handleFocusIndramayu}
-                        className="h-8 gap-1.5 px-2.5 text-xs"
-                    >
-                        <Maximize2 className="size-3.5" />
-                        Wilayah Indramayu
-                    </Button>
-                    <Button
-                        type="button"
-                        size="sm"
-                        variant={
-                            activeView === 'indonesia' ? 'default' : 'ghost'
-                        }
-                        onClick={handleFocusIndonesia}
-                        className="h-8 gap-1.5 px-2.5 text-xs"
-                    >
-                        <Globe className="size-3.5" />
-                        Seluruh Indonesia
-                    </Button>
+                {/* Unified Top Floating Controls Bar (Menyatukan Filter Layer di kiri & Kontrol Peta di kanan dalam satu flex container agar tidak bertumpuk) */}
+                <div className="pointer-events-none absolute top-3 inset-x-3 z-[1000] flex flex-wrap items-start justify-between gap-2.5">
+                    {/* Sisi Kiri: Filter Layer Peta (Hanya ditampilkan saat isFullscreen aktif) */}
+                    {isFullscreen &&
+                    (onToggleLp2b ||
+                        onToggleLsd ||
+                        onToggleKecamatan ||
+                        onToggleDesa) ? (
+                        <div className="shadow-material pointer-events-auto flex max-w-full flex-wrap items-center gap-1.5 rounded-[8px] border border-border bg-card/95 p-1.5 backdrop-blur-sm">
+                            <button
+                                type="button"
+                                onClick={() =>
+                                    setFullscreenFiltersOpen((prev) => !prev)
+                                }
+                                className="inline-flex items-center gap-1.5 rounded-[6px] px-2 py-1 text-xs font-semibold text-foreground hover:bg-secondary"
+                                title={
+                                    fullscreenFiltersOpen
+                                        ? 'Sembunyikan Filter Layer'
+                                        : 'Tampilkan Filter Layer'
+                                }
+                            >
+                                <SlidersHorizontal className="size-3.5 text-primary" />
+                                <span className="hidden sm:inline">
+                                    Filter Layer:
+                                </span>
+                                {fullscreenFiltersOpen ? (
+                                    <EyeOff className="size-3 text-muted-foreground" />
+                                ) : (
+                                    <Eye className="size-3 text-muted-foreground" />
+                                )}
+                            </button>
 
-                    <div className="mx-0.5 h-5 w-px bg-border" />
+                            {fullscreenFiltersOpen && (
+                                <>
+                                    <div className="mx-0.5 h-4 w-px bg-border" />
 
-                    {/* Basemap Switcher: Peta Jalan vs Peta Satelit vs Satelit + Label */}
-                    <div className="inline-flex items-center rounded-[6px] border border-border bg-secondary p-0.5">
-                        <button
-                            type="button"
-                            onClick={() => setBasemap('osm')}
-                            className={`inline-flex items-center gap-1.5 rounded-[5px] px-2.5 py-1 text-xs font-medium transition-all ${
-                                basemap === 'osm'
-                                    ? 'bg-primary text-primary-foreground shadow-xs'
-                                    : 'text-muted-foreground hover:text-foreground'
-                            }`}
-                        >
-                            <MapIcon className="size-3.5" />
-                            Peta Jalan
-                        </button>
-                        <button
-                            type="button"
-                            onClick={() => setBasemap('satellite')}
-                            className={`inline-flex items-center gap-1.5 rounded-[5px] px-2.5 py-1 text-xs font-medium transition-all ${
-                                basemap === 'satellite'
-                                    ? 'bg-primary text-primary-foreground shadow-xs'
-                                    : 'text-muted-foreground hover:text-foreground'
-                            }`}
-                        >
-                            <Satellite className="size-3.5" />
-                            Peta Satelit
-                        </button>
-                        <button
-                            type="button"
-                            onClick={() => setBasemap('hybrid')}
-                            className={`inline-flex items-center gap-1.5 rounded-[5px] px-2.5 py-1 text-xs font-medium transition-all ${
-                                basemap === 'hybrid'
-                                    ? 'bg-primary text-primary-foreground shadow-xs'
-                                    : 'text-muted-foreground hover:text-foreground'
-                            }`}
-                        >
-                            <Layers className="size-3.5" />
-                            Satelit + Label
-                        </button>
-                    </div>
+                                    {/* Toggle LP2B */}
+                                    {onToggleLp2b && (
+                                        <button
+                                            type="button"
+                                            onClick={onToggleLp2b}
+                                            className={`inline-flex items-center gap-1.5 rounded-[6px] border px-2.5 py-1 text-xs font-medium transition-all ${
+                                                showLp2b
+                                                    ? 'border-[#34A853] bg-[#34A853]/15 text-[#1E7E34] dark:text-[#81C995]'
+                                                    : 'border-border bg-secondary text-muted-foreground hover:text-foreground'
+                                            }`}
+                                        >
+                                            {loadingLp2b ? (
+                                                <div className="flex items-center gap-1">
+                                                    <Spinner className="size-3 text-[#34A853]" />
+                                                    <span>LP2B</span>
+                                                </div>
+                                            ) : (
+                                                <>
+                                                    <span className="size-2 rounded-full bg-[#34A853]" />
+                                                    <span>LP2B</span>
+                                                    {activeLp2bCount !==
+                                                        undefined && (
+                                                        <span className="hidden font-mono text-[10px] opacity-80 xl:inline">
+                                                            ({activeLp2bCount})
+                                                        </span>
+                                                    )}
+                                                </>
+                                            )}
+                                        </button>
+                                    )}
 
-                    <div className="mx-0.5 h-5 w-px bg-border" />
+                                    {/* Toggle LSD */}
+                                    {onToggleLsd && (
+                                        <button
+                                            type="button"
+                                            onClick={onToggleLsd}
+                                            className={`inline-flex items-center gap-1.5 rounded-[6px] border px-2.5 py-1 text-xs font-medium transition-all ${
+                                                showLsd
+                                                    ? 'border-primary bg-primary/15 text-primary'
+                                                    : 'border-border bg-secondary text-muted-foreground hover:text-foreground'
+                                            }`}
+                                        >
+                                            {loadingLsd ? (
+                                                <div className="flex items-center gap-1">
+                                                    <Spinner className="size-3 text-primary" />
+                                                    <span>LSD</span>
+                                                </div>
+                                            ) : (
+                                                <>
+                                                    <span className="size-2 rounded-full bg-primary" />
+                                                    <span>LSD</span>
+                                                    {activeLsdCount !==
+                                                        undefined && (
+                                                        <span className="hidden font-mono text-[10px] opacity-80 xl:inline">
+                                                            ({activeLsdCount})
+                                                        </span>
+                                                    )}
+                                                </>
+                                            )}
+                                        </button>
+                                    )}
 
-                    {/* Fullscreen Toggle Button */}
-                    <Button
-                        type="button"
-                        size="sm"
-                        variant={isFullscreen ? 'default' : 'outline'}
-                        onClick={() => void handleToggleFullscreen()}
-                        className="h-8 gap-1.5 px-2.5 text-xs"
-                        title={
-                            isFullscreen
-                                ? 'Keluar Layar Penuh (Esc)'
-                                : 'Tampilkan Peta Layar Penuh'
-                        }
-                    >
-                        {isFullscreen ? (
+                                    {/* Toggle Batas Kecamatan */}
+                                    {onToggleKecamatan && (
+                                        <button
+                                            type="button"
+                                            onClick={onToggleKecamatan}
+                                            className={`inline-flex items-center gap-1.5 rounded-[6px] border px-2.5 py-1 text-xs font-medium transition-all ${
+                                                showKecamatan
+                                                    ? 'border-[#FBBC05] bg-[#FBBC05]/20 text-[#B06000] dark:text-[#FDD663]'
+                                                    : 'border-border bg-secondary text-muted-foreground hover:text-foreground'
+                                            }`}
+                                        >
+                                            <span className="size-2 rounded-full bg-[#FBBC05]" />
+                                            <span>Kecamatan</span>
+                                        </button>
+                                    )}
+
+                                    {/* Toggle Batas Desa */}
+                                    {onToggleDesa && (
+                                        <button
+                                            type="button"
+                                            onClick={onToggleDesa}
+                                            className={`inline-flex items-center gap-1.5 rounded-[6px] border px-2.5 py-1 text-xs font-medium transition-all ${
+                                                showDesa
+                                                    ? 'border-[#00BCD4] bg-[#00BCD4]/20 text-[#00838F] dark:text-[#4DD0E1]'
+                                                    : 'border-border bg-secondary text-muted-foreground hover:text-foreground'
+                                            }`}
+                                        >
+                                            <span className="size-2 rounded-full bg-[#00BCD4]" />
+                                            <span>Desa</span>
+                                        </button>
+                                    )}
+
+                                    {/* Filter Kecamatan Dropdown */}
+                                    {onSelectKecamatan &&
+                                        kecamatanOptions.length > 0 && (
+                                            <div className="mx-0.5">
+                                                <Select
+                                                    value={selectedKecamatan}
+                                                    onValueChange={
+                                                        onSelectKecamatan
+                                                    }
+                                                >
+                                                    <SelectTrigger
+                                                        aria-label="Filter Kecamatan"
+                                                        className="h-7.5 w-[125px] text-xs sm:w-[150px]"
+                                                    >
+                                                        <Filter className="mr-1 size-3 text-muted-foreground" />
+                                                        <SelectValue placeholder="Kecamatan" />
+                                                    </SelectTrigger>
+                                                    <SelectContent
+                                                        container={
+                                                            fullscreenWrapperRef.current
+                                                        }
+                                                    >
+                                                        <SelectItem value="ALL">
+                                                            Semua Kecamatan
+                                                        </SelectItem>
+                                                        {kecamatanOptions.map(
+                                                            (kec) => (
+                                                                <SelectItem
+                                                                    key={kec}
+                                                                    value={kec}
+                                                                >
+                                                                    Kec. {kec}
+                                                                </SelectItem>
+                                                            ),
+                                                        )}
+                                                    </SelectContent>
+                                                </Select>
+                                            </div>
+                                        )}
+
+                                    {/* Filter Tahun Dropdown */}
+                                    {onSelectYear &&
+                                        availableYears.length > 0 && (
+                                            <div className="mx-0.5">
+                                                <Select
+                                                    value={String(selectedYear)}
+                                                    onValueChange={(val) =>
+                                                        onSelectYear(
+                                                            Number(val),
+                                                        )
+                                                    }
+                                                >
+                                                    <SelectTrigger
+                                                        aria-label="Filter Tahun Peta"
+                                                        className="h-7.5 w-[85px] font-mono text-xs"
+                                                    >
+                                                        <Calendar className="mr-1 size-3 text-primary" />
+                                                        <SelectValue placeholder="Tahun" />
+                                                    </SelectTrigger>
+                                                    <SelectContent
+                                                        container={
+                                                            fullscreenWrapperRef.current
+                                                        }
+                                                    >
+                                                        {availableYears.map(
+                                                            (yr) => (
+                                                                <SelectItem
+                                                                    key={yr}
+                                                                    value={String(
+                                                                        yr,
+                                                                    )}
+                                                                >
+                                                                    Peta {yr}
+                                                                </SelectItem>
+                                                            ),
+                                                        )}
+                                                    </SelectContent>
+                                                </Select>
+                                            </div>
+                                        )}
+                                </>
+                            )}
+                        </div>
+                    ) : (
+                        <div />
+                    )}
+
+                    {/* Sisi Kanan: Map View & Basemap & Fullscreen Controls */}
+                    <div className="shadow-material pointer-events-auto ml-auto flex flex-wrap items-center gap-1.5 rounded-[8px] border border-border bg-card/95 p-1.5 backdrop-blur-sm">
+                        {/* Tombol Minimize / Expand Kontrol Tampilan Peta saat Fullscreen */}
+                        {isFullscreen && (
+                            <button
+                                type="button"
+                                onClick={() =>
+                                    setFullscreenMapControlsOpen(
+                                        (prev) => !prev,
+                                    )
+                                }
+                                className="inline-flex items-center gap-1.5 rounded-[6px] px-2 py-1 text-xs font-semibold text-foreground hover:bg-secondary transition-all"
+                                title={
+                                    fullscreenMapControlsOpen
+                                        ? 'Sembunyikan Kontrol Tampilan Peta'
+                                        : 'Tampilkan Kontrol Tampilan Peta'
+                                }
+                            >
+                                <Layers className="size-3.5 text-primary" />
+                                <span className="hidden sm:inline">
+                                    Kontrol Peta:
+                                </span>
+                                {fullscreenMapControlsOpen ? (
+                                    <EyeOff className="size-3 text-muted-foreground" />
+                                ) : (
+                                    <Eye className="size-3 text-muted-foreground" />
+                                )}
+                            </button>
+                        )}
+
+                        {/* Kontrol Wilayah Indramayu, Seluruh Indonesia, & Basemap (bisa diminimize saat fullscreen) */}
+                        {(!isFullscreen || fullscreenMapControlsOpen) && (
                             <>
-                                <Minimize className="size-3.5" />
-                                Keluar Full Screen
-                            </>
-                        ) : (
-                            <>
-                                <Maximize className="size-3.5" />
-                                Full Screen
+                                {isFullscreen && (
+                                    <div className="mx-0.5 h-4 w-px bg-border" />
+                                )}
+
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    variant={
+                                        activeView === 'indramayu'
+                                            ? 'default'
+                                            : 'ghost'
+                                    }
+                                    onClick={handleFocusIndramayu}
+                                    className="h-8 gap-1.5 px-2 text-xs"
+                                >
+                                    <Maximize2 className="size-3.5" />
+                                    <span className="hidden xl:inline">
+                                        Wilayah{' '}
+                                    </span>
+                                    Indramayu
+                                </Button>
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    variant={
+                                        activeView === 'indonesia'
+                                            ? 'default'
+                                            : 'ghost'
+                                    }
+                                    onClick={handleFocusIndonesia}
+                                    className="h-8 gap-1.5 px-2 text-xs"
+                                >
+                                    <Globe className="size-3.5" />
+                                    <span className="hidden xl:inline">
+                                        Seluruh{' '}
+                                    </span>
+                                    Indonesia
+                                </Button>
+
+                                <div className="mx-0.5 h-5 w-px bg-border" />
+
+                                {/* Basemap Switcher */}
+                                <div className="inline-flex items-center rounded-[6px] border border-border bg-secondary p-0.5">
+                                    <button
+                                        type="button"
+                                        onClick={() => setBasemap('osm')}
+                                        className={`inline-flex items-center gap-1 rounded-[5px] px-2 py-1 text-xs font-medium transition-all ${
+                                            basemap === 'osm'
+                                                ? 'bg-primary text-primary-foreground shadow-xs'
+                                                : 'text-muted-foreground hover:text-foreground'
+                                        }`}
+                                        title="Peta Jalan (OpenStreetMap)"
+                                    >
+                                        <MapIcon className="size-3.5" />
+                                        <span className="hidden sm:inline">
+                                            Peta{' '}
+                                        </span>
+                                        Jalan
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setBasemap('satellite')}
+                                        className={`inline-flex items-center gap-1 rounded-[5px] px-2 py-1 text-xs font-medium transition-all ${
+                                            basemap === 'satellite'
+                                                ? 'bg-primary text-primary-foreground shadow-xs'
+                                                : 'text-muted-foreground hover:text-foreground'
+                                        }`}
+                                        title="Citra Satelit"
+                                    >
+                                        <Satellite className="size-3.5" />
+                                        <span className="hidden sm:inline">
+                                            Peta{' '}
+                                        </span>
+                                        Satelit
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setBasemap('hybrid')}
+                                        className={`inline-flex items-center gap-1 rounded-[5px] px-2 py-1 text-xs font-medium transition-all ${
+                                            basemap === 'hybrid'
+                                                ? 'bg-primary text-primary-foreground shadow-xs'
+                                                : 'text-muted-foreground hover:text-foreground'
+                                        }`}
+                                        title="Satelit dengan Batas dan Label Tempat"
+                                    >
+                                        <Layers className="size-3.5" />
+                                        <span className="hidden md:inline">
+                                            Satelit +{' '}
+                                        </span>
+                                        Label
+                                    </button>
+                                </div>
                             </>
                         )}
-                    </Button>
+
+                        <div className="mx-0.5 h-5 w-px bg-border" />
+
+                        {/* Fullscreen Toggle Button */}
+                        <Button
+                            type="button"
+                            size="sm"
+                            variant={isFullscreen ? 'default' : 'outline'}
+                            onClick={() => void handleToggleFullscreen()}
+                            className="h-8 gap-1.5 px-2.5 text-xs"
+                            title={
+                                isFullscreen
+                                    ? 'Keluar Layar Penuh (Esc)'
+                                    : 'Tampilkan Peta Layar Penuh'
+                            }
+                        >
+                            {isFullscreen ? (
+                                <>
+                                    <Minimize className="size-3.5" />
+                                    <span className="hidden sm:inline">
+                                        Keluar{' '}
+                                    </span>
+                                    Full Screen
+                                </>
+                            ) : (
+                                <>
+                                    <Maximize className="size-3.5" />
+                                    Full Screen
+                                </>
+                            )}
+                        </Button>
+                    </div>
                 </div>
 
                 {/* Bottom-Left Floating Map Legend (z-[1000] inside isolated container so it is always visible above map tiles & polygons) */}

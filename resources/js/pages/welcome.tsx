@@ -25,9 +25,11 @@ import {
     useCallback,
     useEffect,
     useMemo,
+    useRef,
     useState,
 } from 'react';
 import AppLogoIcon from '@/components/app-logo-icon';
+import HeroBanner from '@/components/hero-banner';
 import InteractiveGisMap from '@/components/interactive-gis-map';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -238,6 +240,7 @@ export default function Welcome({
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
     const [checkResult, setCheckResult] =
         useState<CoordinateCheckResult | null>(null);
+    const [shouldCenterMap, setShouldCenterMap] = useState<boolean>(false);
 
     // Active LP2B & LSD maps for the selected year (across all uploaded Kecamatan)
     const activeLp2bMaps = useMemo(() => {
@@ -462,6 +465,10 @@ export default function Welcome({
             : DEFAULT_INDRAMAYU_KECAMATAN;
     }, [kecamatanGeoJson]);
 
+    // Race-condition prevention: cancel stale requests and discard out-of-order network responses
+    const activeCheckIdRef = useRef<number>(0);
+    const abortControllerRef = useRef<AbortController | null>(null);
+
     // Perform spatial coordinate check (client-side instant + server-side verification)
     const executeCoordinateCheck = useCallback(
         async (lat: number, lng: number) => {
@@ -478,6 +485,15 @@ export default function Welcome({
                 );
                 return;
             }
+
+            // Abort ongoing in-flight fetch from previous click
+            if (abortControllerRef.current) {
+                abortControllerRef.current.abort();
+            }
+            const abortController = new AbortController();
+            abortControllerRef.current = abortController;
+
+            const checkId = ++activeCheckIdRef.current;
 
             setErrorMessage(null);
             setCheckingCoordinate(true);
@@ -504,37 +520,36 @@ export default function Welcome({
                 lsdGeoJson,
             );
 
-            if (kecamatanGeoJson || lp2bGeoJson || lsdGeoJson) {
-                setCheckResult({
-                    coordinate: { latitude: lat, longitude: lng },
+            // Instantly place/update marker at the exact clicked location
+            setCheckResult({
+                coordinate: { latitude: lat, longitude: lng },
+                year: selectedYear,
+                in_indramayu: clientKec !== null || clientDesa !== null,
+                kecamatan: clientKec,
+                desa: clientDesa,
+                lp2b: {
+                    inside: clientLp2b !== null,
+                    map_name: clientLp2b?.NAMA_PETA
+                        ? String(clientLp2b.NAMA_PETA)
+                        : null,
+                    kecamatan: clientLp2b?.KECAMATAN
+                        ? String(clientLp2b.KECAMATAN)
+                        : null,
                     year: selectedYear,
-                    in_indramayu: clientKec !== null || clientDesa !== null,
-                    kecamatan: clientKec,
-                    desa: clientDesa,
-                    lp2b: {
-                        inside: clientLp2b !== null,
-                        map_name: clientLp2b?.NAMA_PETA
-                            ? String(clientLp2b.NAMA_PETA)
-                            : null,
-                        kecamatan: clientLp2b?.KECAMATAN
-                            ? String(clientLp2b.KECAMATAN)
-                            : null,
-                        year: selectedYear,
-                        properties: clientLp2b,
-                    },
-                    lsd: {
-                        inside: clientLsd !== null,
-                        map_name: clientLsd?.NAMA_PETA
-                            ? String(clientLsd.NAMA_PETA)
-                            : null,
-                        kecamatan: clientLsd?.KECAMATAN
-                            ? String(clientLsd.KECAMATAN)
-                            : null,
-                        year: selectedYear,
-                        properties: clientLsd,
-                    },
-                });
-            }
+                    properties: clientLp2b,
+                },
+                lsd: {
+                    inside: clientLsd !== null,
+                    map_name: clientLsd?.NAMA_PETA
+                        ? String(clientLsd.NAMA_PETA)
+                        : null,
+                    kecamatan: clientLsd?.KECAMATAN
+                        ? String(clientLsd.KECAMATAN)
+                        : null,
+                    year: selectedYear,
+                    properties: clientLsd,
+                },
+            });
 
             // 2. Authoritative Server-Side Verification
             try {
@@ -549,6 +564,7 @@ export default function Welcome({
 
                 const response = await fetch(checkCoordinateRoute().url, {
                     method: 'POST',
+                    signal: abortController.signal,
                     headers: {
                         'Content-Type': 'application/json',
                         Accept: 'application/json',
@@ -565,14 +581,23 @@ export default function Welcome({
                 });
 
                 if (response.ok) {
-                    const serverData =
-                        (await response.json()) as CoordinateCheckResult;
-                    setCheckResult(serverData);
+                    // Only update if this response is still the latest check ID
+                    if (activeCheckIdRef.current === checkId) {
+                        const serverData =
+                            (await response.json()) as CoordinateCheckResult;
+                        setCheckResult(serverData);
+                    }
                 }
-            } catch {
+            } catch (err: unknown) {
+                if (err instanceof DOMException && err.name === 'AbortError') {
+                    // Request was intentionally aborted by a newer user click
+                    return;
+                }
                 // Keep instant client-side result if offline
             } finally {
-                setCheckingCoordinate(false);
+                if (activeCheckIdRef.current === checkId) {
+                    setCheckingCoordinate(false);
+                }
             }
         },
         [kecamatanGeoJson, desaGeoJson, lp2bGeoJson, lsdGeoJson, selectedYear],
@@ -583,6 +608,7 @@ export default function Welcome({
         const lat = Number(latitudeInput);
         const lng = Number(longitudeInput);
         setGpsAccuracyMeters(null);
+        setShouldCenterMap(true);
         void executeCoordinateCheck(lat, lng);
     };
 
@@ -618,6 +644,7 @@ export default function Welcome({
                 setQuickPasteInput(`${lat}, ${lng}`);
                 setGpsAccuracyMeters(accuracy);
                 setGpsLoading(false);
+                setShouldCenterMap(true);
 
                 void executeCoordinateCheck(lat, lng);
             },
@@ -651,6 +678,7 @@ export default function Welcome({
             setLongitudeInput(String(lng));
             setQuickPasteInput(`${lat}, ${lng}`);
             setGpsAccuracyMeters(null);
+            setShouldCenterMap(false);
             void executeCoordinateCheck(lat, lng);
         },
         [executeCoordinateCheck],
@@ -754,67 +782,30 @@ export default function Welcome({
                     </div>
                 </header>
 
+                {/* Hero Banner Modern & Menarik */}
+                <HeroBanner
+                    selectedYear={selectedYear}
+                    activeLp2bCount={activeLp2bMaps.length}
+                    activeLsdCount={activeLsdMaps.length}
+                    totalLp2bPolygons={totalLp2bPolygons}
+                    totalLsdPolygons={totalLsdPolygons}
+                    gpsLoading={gpsLoading}
+                    onDetectGps={handleDetectDeviceGps}
+                    onTrySampleCoordinate={(lat, lng) => {
+                        setLatitudeInput(lat.toFixed(6));
+                        setLongitudeInput(lng.toFixed(6));
+                        void executeCoordinateCheck(lat, lng);
+                    }}
+                />
+
                 {/* Main Content Container */}
                 <main className="relative z-0 mx-auto max-w-[1280px] space-y-6 px-4 py-6 sm:px-6 md:py-8">
-                    {/* Top Banner + Interactive Layer & Kecamatan Filter Bar */}
-                    <section className="animate-material-in shadow-material rounded-[8px] border border-border bg-card p-5">
-                        <div className="flex flex-col justify-between gap-4 border-b border-border pb-4 lg:flex-row lg:items-center">
-                            <div className="space-y-1">
-                                <div className="flex flex-wrap items-center gap-2">
-                                    <Badge variant="default" className="gap-1">
-                                        <Globe className="size-3" />
-                                        Peta Spasial Indonesia & Kab. Indramayu
-                                    </Badge>
-                                    <Badge
-                                        variant="outline"
-                                        className="font-mono text-xs"
-                                    >
-                                        Tahun Peta Aktif: {selectedYear}
-                                    </Badge>
-                                </div>
-                                <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-                                    Pengecekan Mandiri Koordinat Kawasan LP2B &
-                                    LSD
-                                </h1>
-                                <p className="prose-measure text-sm text-muted-foreground">
-                                    Periksa apakah lokasi koordinat Anda saat
-                                    ini termasuk ke dalam wilayah{' '}
-                                    <strong className="text-foreground">
-                                        LP2B (Lahan Pertanian Pangan
-                                        Berkelanjutan)
-                                    </strong>{' '}
-                                    atau{' '}
-                                    <strong className="text-foreground">
-                                        LSD (Lahan Sawah yang Dilindungi)
-                                    </strong>{' '}
-                                    secara otomatis melalui GPS HP maupun input
-                                    koordinat manual.
-                                </p>
-                            </div>
-
-                            {/* Quick GPS CTA */}
-                            <div className="flex shrink-0 flex-wrap items-center gap-2">
-                                <Button
-                                    type="button"
-                                    onClick={handleDetectDeviceGps}
-                                    disabled={gpsLoading}
-                                    className="gap-2 bg-[#34A853] text-white hover:bg-[#2E9549]"
-                                >
-                                    {gpsLoading ? (
-                                        <Spinner className="text-white" />
-                                    ) : (
-                                        <LocateFixed className="size-4" />
-                                    )}
-                                    Cek Lokasi Saya (GPS HP)
-                                </Button>
-                            </div>
-                        </div>
-
-                        {/* Filter Toolbar: Filter LP2B, Filter LSD, Filter Kecamatan, Filter Tahun */}
-                        <div className="mt-4 flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
+                    {/* Interactive Layer & Kecamatan Filter Bar */}
+                    <section className="animate-material-in shadow-material rounded-[8px] border border-border bg-card p-4">
+                        <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
                             {/* Layer Toggles */}
                             <div className="flex flex-wrap items-center gap-2">
-                                <span className="mr-1 inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                                <span className="mr-1 inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
                                     <SlidersHorizontal className="size-3.5 text-primary" />
                                     Filter Layer Peta:
                                 </span>
@@ -971,7 +962,7 @@ export default function Welcome({
                     </section>
 
                     {/* Full 1-Column Interactive Map of Indramayu & Indonesia + Legend */}
-                    <section className="w-full">
+                    <section id="peta-interaktif" className="w-full scroll-mt-20">
                         <Card className="overflow-hidden">
                             <CardHeader className="border-b border-border pb-3">
                                 <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
@@ -1015,16 +1006,45 @@ export default function Welcome({
                                     onSelectCoordinate={
                                         handleMapClickCoordinate
                                     }
+                                    autoCenterCheckedCoordinate={
+                                        shouldCenterMap
+                                    }
                                     initialView="indramayu"
                                     heightClassName="h-[560px] lg:h-[660px]"
                                     loadingLayer={loadingProgress}
+                                    onToggleLp2b={() =>
+                                        setShowLp2b((prev) => !prev)
+                                    }
+                                    onToggleLsd={() =>
+                                        setShowLsd((prev) => !prev)
+                                    }
+                                    onToggleKecamatan={() =>
+                                        setShowKecamatan((prev) => !prev)
+                                    }
+                                    onToggleDesa={() =>
+                                        setShowDesa((prev) => !prev)
+                                    }
+                                    onSelectKecamatan={setSelectedKecamatan}
+                                    onSelectYear={setSelectedYear}
+                                    selectedYear={selectedYear}
+                                    availableYears={availableYears}
+                                    kecamatanOptions={kecamatanOptions}
+                                    loadingLp2b={loadingLp2b}
+                                    loadingLsd={loadingLsd}
+                                    activeLp2bCount={activeLp2bMaps.length}
+                                    activeLsdCount={activeLsdMaps.length}
+                                    totalLp2bPolygons={totalLp2bPolygons}
+                                    totalLsdPolygons={totalLsdPolygons}
                                 />
                             </CardContent>
                         </Card>
                     </section>
 
                     {/* Self-Service Coordinate Checker & Spatial Analysis Results */}
-                    <section className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+                    <section
+                        id="cek-koordinat"
+                        className="grid grid-cols-1 gap-6 lg:grid-cols-12 scroll-mt-20"
+                    >
                         {/* Left Column (6 cols): Pengecekan Mandiri Koordinat LP2B & LSD */}
                         <div className="flex flex-col gap-5 lg:col-span-6">
                             <Card>
