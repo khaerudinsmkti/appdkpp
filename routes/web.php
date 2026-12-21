@@ -55,7 +55,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->middleware('permission:spatial_maps.manage')
         ->name('spatial-maps.destroy');
 
-    Route::get('admin/keswan', fn () => redirect()->route('admin.keswan.diseases.index'))
+    Route::redirect('admin/keswan', '/admin/keswan/penyakit')
         ->middleware('permission:keswan.view')
         ->name('admin.keswan.index');
     Route::get('admin/keswan/penyakit', [AdminKeswanController::class, 'diseases'])
