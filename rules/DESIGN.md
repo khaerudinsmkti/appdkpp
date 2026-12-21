@@ -1,7 +1,7 @@
 ---
 version: '2.0'
 name: 'DKPP GovTech Blue Shell'
-description: 'Institutional government dashboard design system featuring a deep navy outer shell (#0B3B68), floating white rounded-3xl panel, soft blue-gray content canvas (#F4F7FA), Plus Jakarta Sans typography, and blue gradient headers.'
+description: 'Institutional government dashboard design system featuring a deep navy outer shell (#0B3B68), floating white rounded-3xl panel, soft blue-gray content canvas (#F4F7FA), IBM Plex Sans typography, and blue gradient headers.'
 colors:
     shell: '#0B3B68'
     primary: '#0066CC'
@@ -15,7 +15,7 @@ colors:
     inkStrong: '#0F172A'
     border: '#E2E8F0'
 typography:
-    sans: 'Plus Jakarta Sans'
+    sans: 'IBM Plex Sans'
     mono: 'JetBrains Mono'
 rounded:
     panel: '24px'
@@ -37,4 +37,4 @@ Authoritative skill reference: `.agents/skills/dkpp-design-system/SKILL.md`.
 - **Content Canvas**: `#F4F7FA` (`bg-canvas`) with `p-5 lg:p-6 space-y-5`.
 - **Page Banner**: `bg-gradient-to-r from-[#0A4785] via-[#1360B0] to-[#4A9BE8]` with decorative 3x3 translucent white square grid.
 - **Semantic Summary Cards**: Cyan (`#E2F7FC`..`#F7FCFE`, `#0E8A9E`) and Amber (`#FEF6D8`..`#FFFDF5`, `#A16207`).
-- **Font**: `Plus Jakarta Sans` (400–800) + `JetBrains Mono`.
+- **Font**: `IBM Plex Sans` (400–700) + `JetBrains Mono`.

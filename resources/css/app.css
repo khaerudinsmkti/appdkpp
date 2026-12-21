@@ -9,7 +9,7 @@
 
 @theme {
     --font-sans:
-        'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system,
+        'IBM Plex Sans', ui-sans-serif, system-ui, -apple-system,
         BlinkMacSystemFont, 'Segoe UI', sans-serif;
     --font-mono:
         'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
