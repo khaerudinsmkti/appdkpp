@@ -1,9 +1,7 @@
 import { Link } from '@inertiajs/react';
 import { Palette, ShieldCheck, UserCog } from 'lucide-react';
 import type { PropsWithChildren } from 'react';
-import Heading from '@/components/heading';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
+import { PageBanner } from '@/components/page-banner';
 import { useCurrentUrl } from '@/hooks/use-current-url';
 import { cn, toUrl } from '@/lib/utils';
 import { edit as editAppearance } from '@/routes/appearance';
@@ -13,17 +11,17 @@ import type { NavItem } from '@/types';
 
 const settingsNavItems: NavItem[] = [
     {
-        title: 'Profile',
+        title: 'Profil Akun',
         href: edit(),
         icon: UserCog,
     },
     {
-        title: 'Security',
+        title: 'Keamanan & 2FA',
         href: editSecurity(),
         icon: ShieldCheck,
     },
     {
-        title: 'Appearance',
+        title: 'Tampilan Tema',
         href: editAppearance(),
         icon: Palette,
     },
@@ -33,47 +31,47 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
     const { isCurrentOrParentUrl } = useCurrentUrl();
 
     return (
-        <div className="animate-material-in mx-auto w-full max-w-[1280px] space-y-6 px-6 py-8">
-            <Heading
-                title="Settings"
-                description="Manage your account profile, authentication security, and Material AI theme preferences."
-            />
+        <div className="space-y-5">
+            <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-border dark:bg-card">
+                <PageBanner
+                    title="Pengaturan Akun"
+                    badge="Profil, Keamanan & Tampilan"
+                />
 
-            <nav
-                className="inline-flex flex-wrap items-center gap-1.5 rounded-[8px] border border-border bg-secondary p-1.5"
-                aria-label="Settings"
-            >
-                {settingsNavItems.map((item, index) => {
-                    const active = isCurrentOrParentUrl(item.href);
+                <div className="border-b border-slate-200 bg-slate-50/70 px-5 py-3 dark:border-border dark:bg-secondary/40">
+                    <nav
+                        className="flex flex-wrap items-center gap-2"
+                        aria-label="Pengaturan"
+                    >
+                        {settingsNavItems.map((item, index) => {
+                            const active = isCurrentOrParentUrl(item.href);
 
-                    return (
-                        <Button
-                            key={`${toUrl(item.href)}-${index}`}
-                            size="sm"
-                            variant="ghost"
-                            asChild
-                            className={cn(
-                                'h-9 gap-2 rounded-[6px] px-3.5 text-xs font-medium text-muted-foreground hover:bg-card hover:text-foreground',
-                                active &&
-                                    'bg-card text-primary shadow-xs hover:bg-card hover:text-primary',
-                            )}
-                        >
-                            <Link href={item.href}>
-                                {item.icon && <item.icon className="size-4" />}
-                                {item.title}
-                            </Link>
-                        </Button>
-                    );
-                })}
-            </nav>
+                            return (
+                                <Link
+                                    key={`${toUrl(item.href)}-${index}`}
+                                    href={item.href}
+                                    className={cn(
+                                        'inline-flex items-center gap-2 rounded-full border px-4 py-1.5 text-xs font-semibold transition',
+                                        active
+                                            ? 'border-blue-200 bg-[#EAF4FF] text-primary shadow-xs dark:border-primary/40 dark:bg-primary/20'
+                                            : 'border-transparent bg-transparent text-slate-600 hover:bg-white hover:text-[#1E293B] dark:text-muted-foreground dark:hover:bg-card',
+                                    )}
+                                >
+                                    {item.icon && (
+                                        <item.icon
+                                            className="size-3.5"
+                                            strokeWidth={1.75}
+                                        />
+                                    )}
+                                    {item.title}
+                                </Link>
+                            );
+                        })}
+                    </nav>
+                </div>
 
-            <div className="max-w-2xl">
-                <Card className="p-0">
-                    <CardContent className="space-y-10 p-6 sm:p-8">
-                        {children}
-                    </CardContent>
-                </Card>
-            </div>
+                <div className="max-w-2xl space-y-10 p-6 sm:p-7">{children}</div>
+            </section>
         </div>
     );
 }

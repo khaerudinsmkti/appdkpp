@@ -45,73 +45,68 @@ export default function HeroBanner({
     };
 
     return (
-        <section className="relative overflow-hidden border-b border-border bg-gradient-to-b from-card via-card/75 to-background py-10 sm:py-14 lg:py-16">
-            {/* Ambient Background Glows */}
-            <div className="pointer-events-none absolute -top-24 -left-24 size-80 rounded-full bg-[#34A853]/15 blur-3xl dark:bg-[#34A853]/10" />
-            <div className="pointer-events-none absolute -top-24 -right-24 size-80 rounded-full bg-[#4285F4]/15 blur-3xl dark:bg-[#4285F4]/10" />
-            <div className="pointer-events-none absolute bottom-0 left-1/2 size-96 -translate-x-1/2 rounded-full bg-[#FBBC05]/10 blur-3xl" />
-
+        <section className="relative overflow-hidden border-b border-slate-200 bg-gradient-to-br from-[#0A4785] via-[#1360B0] to-[#2574C7] py-10 text-white sm:py-12 lg:py-14">
             {/* Subtle Spatial Coordinate Dot Grid Overlay */}
             <div
-                className="pointer-events-none absolute inset-0 opacity-[0.035] dark:opacity-[0.06]"
+                className="pointer-events-none absolute inset-0 opacity-[0.08]"
                 style={{
-                    backgroundImage: 'radial-gradient(currentColor 1.2px, transparent 1.2px)',
+                    backgroundImage: 'radial-gradient(white 1.2px, transparent 1.2px)',
                     backgroundSize: '24px 24px',
                 }}
             />
 
             <div className="relative mx-auto max-w-[1280px] px-4 sm:px-6">
-                <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-12">
+                <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12 lg:gap-10">
                     {/* Left Column (Headline, Value Prop, CTAs) */}
-                    <div className="space-y-6 lg:col-span-7">
+                    <div className="space-y-5 lg:col-span-7">
                         {/* Status Beacon & Identity Pill */}
-                        <div className="inline-flex flex-wrap items-center gap-2 rounded-full border border-border bg-card/90 px-3.5 py-1 text-xs font-medium text-foreground shadow-xs backdrop-blur-sm">
+                        <div className="inline-flex flex-wrap items-center gap-2 rounded-full border border-white/25 bg-white/15 px-3.5 py-1 text-xs font-medium text-blue-50 backdrop-blur-sm">
                             <span className="relative flex size-2">
-                                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#34A853] opacity-75" />
-                                <span className="relative inline-flex size-2 rounded-full bg-[#34A853]" />
+                                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#F59E0B] opacity-75" />
+                                <span className="relative inline-flex size-2 rounded-full bg-[#F59E0B]" />
                             </span>
-                            <span className="font-semibold tracking-wide text-foreground">
+                            <span className="font-bold tracking-wide text-white">
                                 DKPP KAB. INDRAMAYU
                             </span>
-                            <span className="text-border">|</span>
-                            <span className="text-muted-foreground">
+                            <span className="text-white/40">|</span>
+                            <span className="text-blue-100">
                                 Portal Geospasial Terpadu
                             </span>
-                            <span className="rounded-full bg-primary/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-primary">
+                            <span className="rounded-full bg-[#F59E0B] px-2 py-0.5 text-[10px] font-bold text-slate-900">
                                 Peta {selectedYear}
                             </span>
                         </div>
 
                         {/* Hero Headline */}
                         <div className="space-y-3">
-                            <h1 className="text-3xl font-extrabold tracking-tight text-foreground sm:text-4xl lg:text-5xl lg:leading-[1.15]">
-                                Sistem Informasi Geospasial Kawasan LP2B & LSD{' '}
-                                <span className="bg-gradient-to-r from-[#1E7E34] via-[#34A853] to-[#4285F4] bg-clip-text text-transparent dark:from-[#81C995] dark:via-[#34A853] dark:to-[#8AB4F8]">
+                            <h1 className="text-2xl font-extrabold tracking-tight text-white sm:text-3xl lg:text-4xl lg:leading-[1.18]">
+                                Sistem Informasi Geospasial Kawasan LP2B &amp; LSD{' '}
+                                <span className="text-sky-200">
                                     Kabupaten Indramayu
                                 </span>
                             </h1>
 
-                            <p className="prose-measure text-sm text-muted-foreground sm:text-base leading-relaxed">
+                            <p className="prose-measure text-sm leading-relaxed text-blue-100/90 sm:text-base">
                                 Layanan keterbukaan informasi geospasial resmi Dinas Ketahanan Pangan dan Pertanian untuk verifikasi mandiri titik lahan pertanian. Pastikan kepastian tata ruang{' '}
-                                <strong className="text-foreground">Lahan Pertanian Pangan Berkelanjutan (LP2B)</strong>{' '}
+                                <strong className="text-white">Lahan Pertanian Pangan Berkelanjutan (LP2B)</strong>{' '}
                                 dan{' '}
-                                <strong className="text-foreground">Lahan Sawah yang Dilindungi (LSD)</strong>{' '}
+                                <strong className="text-white">Lahan Sawah yang Dilindungi (LSD)</strong>{' '}
                                 di 31 kecamatan secara akurat, cepat, dan transparan.
                             </p>
                         </div>
 
                         {/* Main Call-to-Actions (CTAs) */}
-                        <div className="flex flex-wrap items-center gap-3 pt-2">
+                        <div className="flex flex-wrap items-center gap-3 pt-1">
                             {/* Primary CTA: GPS Mobile Device Detection */}
                             <Button
                                 type="button"
                                 size="lg"
                                 onClick={onDetectGps}
                                 disabled={gpsLoading}
-                                className="h-11 gap-2.5 rounded-[8px] bg-[#34A853] px-5 font-semibold text-white shadow-md hover:bg-[#2E9549] hover:shadow-lg transition-all"
+                                className="h-11 gap-2.5 rounded-xl bg-[#F59E0B] px-5 font-bold text-slate-900 shadow-md transition-all hover:bg-amber-400 hover:shadow-lg"
                             >
                                 {gpsLoading ? (
-                                    <Spinner className="text-white" />
+                                    <Spinner className="text-slate-900" />
                                 ) : (
                                     <LocateFixed className="size-4.5 animate-pulse" />
                                 )}
@@ -124,11 +119,11 @@ export default function HeroBanner({
                                 variant="outline"
                                 size="lg"
                                 onClick={() => handleScrollTo('peta-interaktif')}
-                                className="h-11 gap-2 rounded-[8px] border-border bg-card px-5 font-medium text-foreground hover:bg-secondary transition-all"
+                                className="h-11 gap-2 rounded-xl border-white/25 bg-white/15 px-5 font-semibold text-white transition-all hover:border-white/40 hover:bg-white/25 hover:text-white"
                             >
-                                <Compass className="size-4 text-primary" />
+                                <Compass className="size-4 text-sky-200" />
                                 <span>Buka Peta Interaktif</span>
-                                <ArrowDown className="size-3.5 text-muted-foreground" />
+                                <ArrowDown className="size-3.5 text-blue-100" />
                             </Button>
 
                             {/* Tertiary CTA: Smooth Scroll to Coordinate Checker Form */}
@@ -137,33 +132,33 @@ export default function HeroBanner({
                                 variant="ghost"
                                 size="lg"
                                 onClick={() => handleScrollTo('cek-koordinat')}
-                                className="h-11 gap-2 rounded-[8px] text-xs font-medium text-muted-foreground hover:text-foreground"
+                                className="h-11 gap-2 rounded-xl text-xs font-semibold text-blue-100 hover:bg-white/10 hover:text-white"
                             >
-                                <Crosshair className="size-4 text-primary" />
+                                <Crosshair className="size-4 text-sky-200" />
                                 <span>Input Koordinat Manual</span>
                             </Button>
                         </div>
 
                         {/* Trust Meta Items */}
-                        <div className="flex flex-wrap items-center gap-4 pt-1 text-xs text-muted-foreground">
+                        <div className="flex flex-wrap items-center gap-4 pt-1 text-xs text-blue-100/90">
                             <div className="flex items-center gap-1.5">
-                                <CheckCircle2 className="size-3.5 text-[#34A853]" />
+                                <CheckCircle2 className="size-3.5 text-emerald-300" />
                                 <span>31 Kecamatan Terpetakan</span>
                             </div>
                             <div className="flex items-center gap-1.5">
-                                <CheckCircle2 className="size-3.5 text-primary" />
+                                <CheckCircle2 className="size-3.5 text-sky-300" />
                                 <span>Proyeksi Spasial WGS84</span>
                             </div>
                             <div className="flex items-center gap-1.5">
-                                <CheckCircle2 className="size-3.5 text-[#FBBC05]" />
+                                <CheckCircle2 className="size-3.5 text-amber-300" />
                                 <span>Data Resmi DKPP Indramayu</span>
                             </div>
                         </div>
                     </div>
 
-                    {/* Right Column (Glassmorphic GIS HUD / Live Status Card) */}
+                    {/* Right Column (Floating White GovTech HUD Card) */}
                     <div className="lg:col-span-5">
-                        <div className="shadow-material relative rounded-[12px] border border-border bg-card/90 p-5 backdrop-blur-md">
+                        <div className="relative rounded-2xl border border-white/20 bg-white p-5 text-[#1E293B] shadow-2xl dark:border-border dark:bg-card dark:text-foreground">
                             {/* Card Top Header */}
                             <div className="flex items-center justify-between border-b border-border pb-3.5">
                                 <div className="flex items-center gap-2.5">
@@ -275,63 +270,63 @@ export default function HeroBanner({
                 </div>
 
                 {/* 4 Feature Metric Cards Bar */}
-                <div className="mt-10 grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
+                <div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
                     {/* Stat 1 */}
-                    <div className="flex items-center gap-3 rounded-[8px] border border-border bg-card/80 p-3.5 shadow-xs backdrop-blur-xs">
-                        <div className="flex size-10 shrink-0 items-center justify-center rounded-[8px] bg-primary/10 text-primary">
+                    <div className="flex items-center gap-3 rounded-2xl border border-white/20 bg-white/12 p-3.5 text-white backdrop-blur-sm">
+                        <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-white/15 text-sky-200">
                             <Globe className="size-5" />
                         </div>
                         <div className="min-w-0">
-                            <p className="font-mono text-base font-bold text-foreground sm:text-lg">
+                            <p className="text-base font-extrabold text-white sm:text-lg">
                                 31 Kec
                             </p>
-                            <p className="truncate text-xs text-muted-foreground">
+                            <p className="truncate text-xs text-blue-100/80">
                                 Cakupan Indramayu
                             </p>
                         </div>
                     </div>
 
                     {/* Stat 2 */}
-                    <div className="flex items-center gap-3 rounded-[8px] border border-border bg-card/80 p-3.5 shadow-xs backdrop-blur-xs">
-                        <div className="flex size-10 shrink-0 items-center justify-center rounded-[8px] bg-[#34A853]/15 text-[#1E7E34] dark:text-[#81C995]">
+                    <div className="flex items-center gap-3 rounded-2xl border border-white/20 bg-white/12 p-3.5 text-white backdrop-blur-sm">
+                        <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-cyan-400/20 text-cyan-200">
                             <Sprout className="size-5" />
                         </div>
                         <div className="min-w-0">
-                            <p className="font-mono text-base font-bold text-[#1E7E34] dark:text-[#81C995] sm:text-lg">
+                            <p className="text-base font-extrabold text-white sm:text-lg">
                                 LP2B
                             </p>
-                            <p className="truncate text-xs text-muted-foreground">
+                            <p className="truncate text-xs text-blue-100/80">
                                 Lahan Berkelanjutan
                             </p>
                         </div>
                     </div>
 
                     {/* Stat 3 */}
-                    <div className="flex items-center gap-3 rounded-[8px] border border-border bg-card/80 p-3.5 shadow-xs backdrop-blur-xs">
-                        <div className="flex size-10 shrink-0 items-center justify-center rounded-[8px] bg-primary/10 text-primary">
+                    <div className="flex items-center gap-3 rounded-2xl border border-white/20 bg-white/12 p-3.5 text-white backdrop-blur-sm">
+                        <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-sky-400/20 text-sky-200">
                             <ShieldCheck className="size-5" />
                         </div>
                         <div className="min-w-0">
-                            <p className="font-mono text-base font-bold text-primary sm:text-lg">
+                            <p className="text-base font-extrabold text-white sm:text-lg">
                                 LSD
                             </p>
-                            <p className="truncate text-xs text-muted-foreground">
+                            <p className="truncate text-xs text-blue-100/80">
                                 Sawah Dilindungi
                             </p>
                         </div>
                     </div>
 
                     {/* Stat 4 */}
-                    <div className="flex items-center gap-3 rounded-[8px] border border-border bg-card/80 p-3.5 shadow-xs backdrop-blur-xs">
-                        <div className="flex size-10 shrink-0 items-center justify-center rounded-[8px] bg-[#FBBC05]/15 text-[#B06000] dark:text-[#FDD663]">
+                    <div className="flex items-center gap-3 rounded-2xl border border-white/20 bg-white/12 p-3.5 text-white backdrop-blur-sm">
+                        <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-amber-400/20 text-amber-300">
                             <LocateFixed className="size-5" />
                         </div>
                         <div className="min-w-0">
-                            <p className="font-mono text-base font-bold text-foreground sm:text-lg">
+                            <p className="text-base font-extrabold text-white sm:text-lg">
                                 Instan
                             </p>
-                            <p className="truncate text-xs text-muted-foreground">
-                                Cek GPS & Koordinat
+                            <p className="truncate text-xs text-blue-100/80">
+                                Cek GPS &amp; Koordinat
                             </p>
                         </div>
                     </div>

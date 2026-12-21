@@ -22,12 +22,12 @@ function EmptyState({
     <div
       data-slot="empty-state"
       className={cn(
-        "flex flex-col items-center justify-center rounded-[8px] border border-dashed border-border bg-secondary/50 px-6 py-10 text-center",
+        "flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-200 bg-slate-50/70 px-6 py-10 text-center dark:border-border dark:bg-secondary/40",
         className
       )}
       {...props}
     >
-      <div className="mb-4 flex size-12 items-center justify-center rounded-[8px] border border-primary/20 bg-primary/10 text-primary">
+      <div className="mb-4 flex size-12 items-center justify-center rounded-2xl border border-blue-200/80 bg-[#EAF4FF] text-primary dark:border-primary/30 dark:bg-primary/15">
         <Icon className="size-6" aria-hidden="true" />
       </div>
       <h3 className="text-base font-bold tracking-tight text-foreground">

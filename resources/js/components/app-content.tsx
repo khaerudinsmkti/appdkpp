@@ -16,7 +16,10 @@ export function AppContent({
     if (variant === 'sidebar') {
         return (
             <SidebarInset
-                className={cn('animate-page-fade', className)}
+                className={cn(
+                    'animate-page-fade flex min-w-0 flex-1 flex-col overflow-hidden rounded-2xl bg-white shadow-2xl sm:rounded-3xl dark:bg-background',
+                    className,
+                )}
                 {...props}
             >
                 {children}
@@ -27,7 +30,7 @@ export function AppContent({
     return (
         <main
             className={cn(
-                'animate-page-fade mx-auto flex h-full w-full max-w-[1280px] flex-1 flex-col gap-6 px-6 py-6',
+                'animate-page-fade mx-auto flex h-full w-full max-w-[1280px] flex-1 flex-col gap-5 px-5 py-6 lg:px-6',
                 className,
             )}
             {...props}

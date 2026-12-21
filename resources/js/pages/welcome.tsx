@@ -28,7 +28,7 @@ import {
     useRef,
     useState,
 } from 'react';
-import AppLogoIcon from '@/components/app-logo-icon';
+import { BackToTop } from '@/components/back-to-top';
 import HeroBanner from '@/components/hero-banner';
 import InteractiveGisMap from '@/components/interactive-gis-map';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -717,64 +717,63 @@ export default function Welcome({
         <>
             <Head title="Dashboard Geospasial LP2B & LSD — Cek Koordinat Lahan" />
 
-            <div className="min-h-[100dvh] bg-background text-foreground">
-                {/* Sticky Top Header (z-[200] / z-sticky = 200) */}
-                <header className="z-sticky sticky top-0 z-[200] h-16 border-b border-border bg-card shadow-xs">
+            <div className="min-h-[100dvh] bg-canvas text-[#1E293B] dark:bg-background dark:text-foreground">
+                {/* Sticky Top Header (GovTech Navy Shell Header) */}
+                <header className="z-sticky sticky top-0 z-[200] h-16 border-b border-white/10 bg-shell text-white shadow-md">
                     <div className="mx-auto flex h-full max-w-[1280px] items-center justify-between px-4 sm:px-6">
                         <div className="flex items-center gap-3">
-                            <div className="flex size-9 items-center justify-center rounded-[8px] bg-primary text-primary-foreground shadow-xs">
-                                <AppLogoIcon className="size-5 fill-current" />
+                            <div className="flex size-9 items-center justify-center rounded-lg bg-gradient-to-br from-sky-400 to-blue-600 text-white shadow-sm">
+                                <Layers className="size-4.5" strokeWidth={1.75} />
                             </div>
                             <div>
                                 <div className="flex items-center gap-2">
-                                    <span className="text-base font-bold tracking-tight text-foreground">
-                                        DKPP WebGIS
+                                    <span className="text-[15px] font-bold tracking-tight text-white">
+                                        DKPP WebGIS Indramayu
                                     </span>
-                                    <Badge
-                                        variant="success"
-                                        className="hidden sm:inline-flex"
-                                    >
-                                        LP2B & LSD
-                                    </Badge>
+                                    <span className="hidden rounded-full bg-[#F59E0B] px-2 py-0.5 text-[10px] font-bold text-slate-900 sm:inline-flex">
+                                        LP2B &amp; LSD
+                                    </span>
                                 </div>
-                                <p className="hidden text-xs text-muted-foreground sm:block">
-                                    Sistem Pengecekan Koordinat Lahan Pertanian
-                                    Pangan Berkelanjutan & Lahan Sawah yang
-                                    Dilindungi
+                                <p className="hidden text-xs text-blue-100/80 sm:block">
+                                    Dinas Ketahanan Pangan dan Pertanian Kabupaten Indramayu
                                 </p>
                             </div>
                         </div>
 
-                        <nav className="flex items-center gap-2.5">
+                        <nav className="flex items-center gap-2">
                             {auth.user ? (
                                 <>
-                                    <Button variant="outline" size="sm" asChild>
-                                        <Link href={spatialMapsIndex()}>
-                                            <Layers className="size-4" />
-                                            Kelola Peta LP2B & LSD
-                                        </Link>
-                                    </Button>
-                                    <Button size="sm" asChild>
-                                        <Link href={dashboard()}>
-                                            Dashboard Admin
-                                        </Link>
-                                    </Button>
+                                    <Link
+                                        href={spatialMapsIndex()}
+                                        className="inline-flex h-9 items-center gap-2 rounded-xl border border-white/15 bg-white/10 px-3.5 text-xs font-semibold text-white transition hover:bg-white/15"
+                                    >
+                                        <Layers className="size-3.5" />
+                                        <span className="hidden sm:inline">Kelola LP2B &amp; LSD</span>
+                                    </Link>
+                                    <Link
+                                        href={dashboard()}
+                                        className="inline-flex h-9 items-center gap-2 rounded-xl bg-[#2574C7] px-3.5 text-xs font-semibold text-white shadow-sm transition hover:bg-[#1D85E5]"
+                                    >
+                                        Dashboard Admin
+                                    </Link>
                                 </>
                             ) : (
                                 <>
-                                    <Button variant="ghost" size="sm" asChild>
-                                        <Link href={login()}>
-                                            <LogIn className="size-4" />
-                                            Masuk Admin
-                                        </Link>
-                                    </Button>
+                                    <Link
+                                        href={login()}
+                                        className="inline-flex h-9 items-center gap-2 rounded-xl border border-white/15 bg-white/10 px-3.5 text-xs font-semibold text-white transition hover:bg-white/15"
+                                    >
+                                        <LogIn className="size-3.5" />
+                                        Masuk Admin
+                                    </Link>
                                     {canRegister && (
-                                        <Button size="sm" asChild>
-                                            <Link href={register()}>
-                                                <UserPlus className="size-4" />
-                                                Daftar
-                                            </Link>
-                                        </Button>
+                                        <Link
+                                            href={register()}
+                                            className="inline-flex h-9 items-center gap-2 rounded-xl bg-[#2574C7] px-3.5 text-xs font-semibold text-white shadow-sm transition hover:bg-[#1D85E5]"
+                                        >
+                                            <UserPlus className="size-3.5" />
+                                            Daftar
+                                        </Link>
                                     )}
                                 </>
                             )}
@@ -1035,6 +1034,7 @@ export default function Welcome({
                                     activeLsdCount={activeLsdMaps.length}
                                     totalLp2bPolygons={totalLp2bPolygons}
                                     totalLsdPolygons={totalLsdPolygons}
+                                    showBottomLegend={false}
                                 />
                             </CardContent>
                         </Card>
@@ -1490,6 +1490,99 @@ export default function Welcome({
                         </div>
                     </section>
                 </main>
+
+                {/* Institutional GovTech Footer */}
+                <footer className="mt-10 border-t border-white/10 bg-shell text-white">
+                    <div className="h-1 w-full bg-gradient-to-r from-[#0A4785] via-[#2574C7] to-[#F59E0B]" />
+                    <div className="mx-auto max-w-[1280px] px-4 py-10 sm:px-6">
+                        <div className="grid grid-cols-1 items-center gap-8 md:grid-cols-12">
+                            {/* Column 1: Brand & Description */}
+                            <div className="space-y-4 md:col-span-7">
+                                <div className="flex items-center gap-3">
+                                    <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-sky-400 to-blue-600 text-white shadow-sm">
+                                        <Layers
+                                            className="size-4.5"
+                                            strokeWidth={1.75}
+                                        />
+                                    </div>
+                                    <div>
+                                        <div className="flex items-center gap-2">
+                                            <span className="text-[15px] font-bold tracking-tight text-white">
+                                                DKPP WebGIS Indramayu
+                                            </span>
+                                            <span className="rounded-full bg-[#F59E0B] px-2 py-0.5 text-[10px] font-bold text-slate-900">
+                                                LP2B &amp; LSD
+                                            </span>
+                                        </div>
+                                        <p className="text-xs text-blue-200/80">
+                                            Portal Geospasial Resmi Pemerintah
+                                            Kab. Indramayu
+                                        </p>
+                                    </div>
+                                </div>
+
+                                <p className="max-w-lg text-xs leading-relaxed text-blue-100/80 sm:text-sm">
+                                    Layanan keterbukaan informasi geospasial
+                                    Dinas Ketahanan Pangan dan Pertanian untuk
+                                    pengecekan mandiri titik koordinat Lahan
+                                    Pertanian Pangan Berkelanjutan (LP2B) dan
+                                    Lahan Sawah yang Dilindungi (LSD).
+                                </p>
+
+                                <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[11px] font-medium text-blue-100">
+                                    <span className="size-1.5 rounded-full bg-emerald-400" />
+                                    <span>
+                                        WGS84 • EPSG:4326 • 31 Kecamatan
+                                    </span>
+                                </div>
+                            </div>
+
+                            {/* Column 2: Agency Glass Card */}
+                            <div className="md:col-span-5">
+                                <div className="space-y-3 rounded-2xl border border-white/10 bg-white/[0.06] p-4">
+                                    <div className="flex items-center justify-between gap-2">
+                                        <span className="text-xs font-bold tracking-wider text-sky-200 uppercase">
+                                            Instansi Pengelola
+                                        </span>
+                                        <span className="flex size-7 items-center justify-center rounded-full border border-emerald-400/30 bg-emerald-400/15 text-[10px] font-bold text-emerald-200">
+                                            IMY
+                                        </span>
+                                    </div>
+                                    <div className="space-y-1">
+                                        <p className="text-sm font-bold text-white">
+                                            Dinas Ketahanan Pangan dan Pertanian
+                                        </p>
+                                        <p className="text-xs text-blue-100/80">
+                                            Pemerintah Kabupaten Indramayu,
+                                            Provinsi Jawa Barat
+                                        </p>
+                                    </div>
+                                    <div className="flex items-center gap-2 border-t border-white/10 pt-2.5 text-[11px] text-blue-200/80">
+                                        <MapPin className="size-3.5 shrink-0 text-amber-300" />
+                                        <span>
+                                            Kabupaten Indramayu • Data Spasial
+                                            Tahun {selectedYear}
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Bottom Copyright Bar */}
+                        <div className="mt-8 flex flex-col items-center justify-between gap-3 border-t border-white/10 pt-5 text-xs text-blue-200/75 sm:flex-row">
+                            <p>
+                                &copy; {new Date().getFullYear()} Dinas
+                                Ketahanan Pangan dan Pertanian Kabupaten
+                                Indramayu. Hak cipta dilindungi.
+                            </p>
+                            <p className="text-blue-200/70">
+                                Sistem Informasi Geospasial LP2B &amp; LSD
+                            </p>
+                        </div>
+                    </div>
+                </footer>
+
+                <BackToTop />
             </div>
         </>
     );

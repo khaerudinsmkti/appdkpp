@@ -20,16 +20,16 @@
             })();
         </script>
 
-        {{-- Inline style to set the HTML background color based on our Material AI theme in app.css --}}
+        {{-- Inline style to set the HTML background color based on our GovTech Blue Shell theme in app.css --}}
         <style>
             html {
-                background-color: #FFFFFF;
-                color: #3C4043;
+                background-color: #F4F7FA;
+                color: #1E293B;
             }
 
             html.dark {
-                background-color: #202124;
-                color: #E8EAED;
+                background-color: #071E36;
+                color: #E2E8F0;
             }
         </style>
 
@@ -37,8 +37,9 @@
         <link rel="icon" href="/favicon.svg" type="image/svg+xml">
         <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 
-        <link rel="preconnect" href="https://fonts.bunny.net">
-        <link href="https://fonts.bunny.net/css?family=jetbrains-mono:400,500,700|roboto:400,500,600,700&display=swap" rel="stylesheet" />
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+        <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
         <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
         <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin="" defer></script>
 

@@ -180,6 +180,7 @@ export interface InteractiveGisMapProps {
     activeLsdCount?: number;
     totalLp2bPolygons?: number;
     totalLsdPolygons?: number;
+    showBottomLegend?: boolean;
 }
 
 const INDONESIA_CENTER: [number, number] = [-2.5489, 118.0149];
@@ -219,6 +220,7 @@ export default function InteractiveGisMap({
     activeLsdCount,
     totalLp2bPolygons,
     totalLsdPolygons,
+    showBottomLegend = true,
 }: InteractiveGisMapProps) {
     const fullscreenWrapperRef = useRef<HTMLDivElement | null>(null);
     const mapContainerRef = useRef<HTMLDivElement | null>(null);
@@ -1636,42 +1638,44 @@ export default function InteractiveGisMap({
                 )}
             </div>
 
-            {/* Persistent Bottom Legend Bar (Always visible below the map canvas as well) */}
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-[8px] border border-border bg-secondary/60 px-4 py-2.5 text-xs">
-                <div className="flex flex-wrap items-center gap-4">
-                    <span className="font-semibold tracking-wider text-foreground uppercase">
-                        Keterangan Legenda:
-                    </span>
-                    <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
-                        <span className="size-3 rounded-[3px] border border-[#34A853] bg-[#34A853]/65" />
-                        Kawasan LP2B (Lahan Pertanian Pangan Berkelanjutan)
-                    </span>
-                    <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
-                        <span className="size-3 rounded-[3px] border border-[#4285F4] bg-[#4285F4]/65" />
-                        Kawasan LSD (Lahan Sawah yang Dilindungi)
-                    </span>
-                    <span className="inline-flex items-center gap-1.5 text-muted-foreground">
-                        <span className="size-3 rounded-[3px] border-2 border-dashed border-[#FBBC05] bg-[#FBBC05]/20" />
-                        Batas Kecamatan
-                    </span>
-                    <span className="inline-flex items-center gap-1.5 text-muted-foreground">
-                        <span className="size-3 rounded-[3px] border border-[#00BCD4] bg-[#00BCD4]/25" />
-                        Batas Desa
-                    </span>
-                    <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
-                        <span className="size-3 rounded-full border-2 border-white bg-[#EA4335] shadow-xs" />
-                        Titik Koordinat Dicek
+            {/* Persistent Bottom Legend Bar (Always visible below the map canvas when enabled) */}
+            {showBottomLegend && (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-[8px] border border-border bg-secondary/60 px-4 py-2.5 text-xs">
+                    <div className="flex flex-wrap items-center gap-4">
+                        <span className="font-semibold tracking-wider text-foreground uppercase">
+                            Keterangan Legenda:
+                        </span>
+                        <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
+                            <span className="size-3 rounded-[3px] border border-[#34A853] bg-[#34A853]/65" />
+                            Kawasan LP2B (Lahan Pertanian Pangan Berkelanjutan)
+                        </span>
+                        <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
+                            <span className="size-3 rounded-[3px] border border-[#4285F4] bg-[#4285F4]/65" />
+                            Kawasan LSD (Lahan Sawah yang Dilindungi)
+                        </span>
+                        <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+                            <span className="size-3 rounded-[3px] border-2 border-dashed border-[#FBBC05] bg-[#FBBC05]/20" />
+                            Batas Kecamatan
+                        </span>
+                        <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+                            <span className="size-3 rounded-[3px] border border-[#00BCD4] bg-[#00BCD4]/25" />
+                            Batas Desa
+                        </span>
+                        <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
+                            <span className="size-3 rounded-full border-2 border-white bg-[#EA4335] shadow-xs" />
+                            Titik Koordinat Dicek
+                        </span>
+                    </div>
+                    <span className="font-mono text-[11px] text-muted-foreground">
+                        Mode Peta:{' '}
+                        {basemap === 'osm'
+                            ? 'Peta Jalan (OSM)'
+                            : basemap === 'satellite'
+                              ? 'Citra Satelit'
+                              : 'Satelit + Label'}
                     </span>
                 </div>
-                <span className="font-mono text-[11px] text-muted-foreground">
-                    Mode Peta:{' '}
-                    {basemap === 'osm'
-                        ? 'Peta Jalan (OSM)'
-                        : basemap === 'satellite'
-                          ? 'Citra Satelit'
-                          : 'Satelit + Label'}
-                </span>
-            </div>
+            )}
         </div>
     );
 }
