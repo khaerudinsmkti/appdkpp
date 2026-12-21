@@ -5,7 +5,6 @@ import {
     CheckCircle2,
     Compass,
     Crosshair,
-    FileCode2,
     Filter,
     Globe,
     Layers,
@@ -788,135 +787,50 @@ export default function Welcome({
                 {/* Main Content Container */}
                 <main className="relative z-0 mx-auto max-w-[1280px] space-y-6 px-4 py-6 sm:px-6 md:py-8">
                     {/* Interactive Layer & Kecamatan Filter Bar */}
-                    <section className="animate-material-in shadow-material rounded-[8px] border border-border bg-card p-4">
-                        <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
-                            {/* Layer Toggles */}
-                            <div className="flex flex-wrap items-center gap-2">
-                                <span className="mr-1 inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
-                                    <SlidersHorizontal className="size-3.5 text-primary" />
-                                    Filter Layer Peta:
+                    <section className="animate-material-in overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-border dark:bg-card">
+                        {/* Top Header Bar: Title + Wilayah & Tahun Filters */}
+                        <div className="flex flex-col justify-between gap-3 border-b border-slate-200 bg-slate-50/70 px-5 py-3.5 md:flex-row md:items-center dark:border-border dark:bg-secondary/40">
+                            <div className="flex items-center gap-2.5">
+                                <span className="size-2 shrink-0 rounded-full bg-primary" />
+                                <SlidersHorizontal className="size-4 text-primary" />
+                                <h2 className="text-sm font-bold text-[#1E293B] dark:text-foreground">
+                                    Filter Layer Peta
+                                </h2>
+                                <span className="rounded-full border border-blue-200 bg-[#EAF4FF] px-2.5 py-0.5 text-[11px] font-semibold text-primary dark:border-primary/30 dark:bg-primary/15">
+                                    {[
+                                        showLp2b,
+                                        showLsd,
+                                        showKecamatan,
+                                        showDesa,
+                                    ].filter(Boolean).length}{' '}
+                                    / 4 Aktif
                                 </span>
-
-                                <button
-                                    type="button"
-                                    onClick={() => setShowLp2b((prev) => !prev)}
-                                    className={`inline-flex items-center gap-2 rounded-[8px] border px-3 py-1.5 text-xs font-medium transition-all ${
-                                        showLp2b
-                                            ? 'border-[#34A853] bg-[#34A853]/12 text-[#1E7E34] dark:text-[#81C995]'
-                                            : 'border-border bg-secondary text-muted-foreground'
-                                    }`}
-                                >
-                                    {loadingLp2b ? (
-                                        <div className="flex items-center gap-1.5">
-                                            <Spinner className="size-3 text-[#34A853]" />
-                                            <span>Layer LP2B</span>
-                                            {loadingProgress?.type === 'LP2B' && (
-                                                <span className="rounded bg-[#34A853]/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#1E7E34] dark:text-[#81C995]">
-                                                    {loadingProgress.percent}%
-                                                </span>
-                                            )}
-                                        </div>
-                                    ) : (
-                                        <>
-                                            <span className="size-2.5 rounded-full bg-[#34A853]" />
-                                            Layer LP2B
-                                            <span className="font-mono text-[10px] opacity-80">
-                                                ({activeLp2bMaps.length} Kec ·{' '}
-                                                {totalLp2bPolygons} Poligon)
-                                            </span>
-                                        </>
-                                    )}
-                                </button>
-
-                                <button
-                                    type="button"
-                                    onClick={() => setShowLsd((prev) => !prev)}
-                                    className={`inline-flex items-center gap-2 rounded-[8px] border px-3 py-1.5 text-xs font-medium transition-all ${
-                                        showLsd
-                                            ? 'border-primary bg-primary/12 text-primary'
-                                            : 'border-border bg-secondary text-muted-foreground'
-                                    }`}
-                                >
-                                    {loadingLsd ? (
-                                        <div className="flex items-center gap-1.5">
-                                            <Spinner className="size-3 text-primary" />
-                                            <span>Layer LSD</span>
-                                            {loadingProgress?.type === 'LSD' && (
-                                                <span className="rounded bg-primary/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-primary">
-                                                    {loadingProgress.percent}%
-                                                </span>
-                                            )}
-                                        </div>
-                                    ) : (
-                                        <>
-                                            <span className="size-2.5 rounded-full bg-primary" />
-                                            Layer LSD
-                                            <span className="font-mono text-[10px] opacity-80">
-                                                ({activeLsdMaps.length} Kec ·{' '}
-                                                {totalLsdPolygons} Poligon)
-                                            </span>
-                                        </>
-                                    )}
-                                </button>
-
-                                <button
-                                    type="button"
-                                    onClick={() =>
-                                        setShowKecamatan((prev) => !prev)
-                                    }
-                                    className={`inline-flex items-center gap-2 rounded-[8px] border px-3 py-1.5 text-xs font-medium transition-all ${
-                                        showKecamatan
-                                            ? 'border-[#FBBC05] bg-[#FBBC05]/15 text-[#B06000] dark:text-[#FDD663]'
-                                            : 'border-border bg-secondary text-muted-foreground'
-                                    }`}
-                                >
-                                    <span className="size-2.5 rounded-full bg-[#FBBC05]" />
-                                    Batas Kecamatan
-                                </button>
-
-                                <button
-                                    type="button"
-                                    onClick={() => setShowDesa((prev) => !prev)}
-                                    className={`inline-flex items-center gap-2 rounded-[8px] border px-3 py-1.5 text-xs font-medium transition-all ${
-                                        showDesa
-                                            ? 'border-[#00BCD4] bg-[#00BCD4]/15 text-[#00838F] dark:text-[#4DD0E1]'
-                                            : 'border-border bg-secondary text-muted-foreground'
-                                    }`}
-                                >
-                                    <span className="size-2.5 rounded-full bg-[#00BCD4]" />
-                                    Batas Desa
-                                </button>
                             </div>
 
                             {/* Filter Kecamatan & Filter Tahun */}
-                            <div className="flex flex-wrap items-center gap-2.5">
-                                <div className="flex items-center gap-2">
-                                    <Filter className="size-3.5 text-muted-foreground" />
-                                    <Select
-                                        value={selectedKecamatan}
-                                        onValueChange={setSelectedKecamatan}
+                            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                                <Select
+                                    value={selectedKecamatan}
+                                    onValueChange={setSelectedKecamatan}
+                                >
+                                    <SelectTrigger
+                                        aria-label="Filter Kecamatan"
+                                        className="h-9 w-full rounded-xl border-slate-200 bg-white text-xs sm:w-[220px] dark:border-border dark:bg-card"
                                     >
-                                        <SelectTrigger
-                                            aria-label="Filter Kecamatan"
-                                            className="h-9 w-[210px] text-xs"
-                                        >
-                                            <SelectValue placeholder="Pilih Kecamatan" />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem value="ALL">
-                                                Semua Kecamatan (31 Kec)
+                                        <Filter className="mr-1.5 size-3.5 shrink-0 text-slate-400" />
+                                        <SelectValue placeholder="Pilih Kecamatan" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="ALL">
+                                            Semua Kecamatan (31 Kec)
+                                        </SelectItem>
+                                        {kecamatanOptions.map((kec) => (
+                                            <SelectItem key={kec} value={kec}>
+                                                Kec. {kec}
                                             </SelectItem>
-                                            {kecamatanOptions.map((kec) => (
-                                                <SelectItem
-                                                    key={kec}
-                                                    value={kec}
-                                                >
-                                                    Kec. {kec}
-                                                </SelectItem>
-                                            ))}
-                                        </SelectContent>
-                                    </Select>
-                                </div>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
 
                                 {availableYears.length > 0 && (
                                     <Select
@@ -927,9 +841,9 @@ export default function Welcome({
                                     >
                                         <SelectTrigger
                                             aria-label="Filter Tahun Peta"
-                                            className="h-9 w-[135px] font-mono text-xs"
+                                            className="h-9 w-full rounded-xl border-blue-200 bg-[#EAF4FF]/70 font-mono text-xs font-semibold text-primary sm:w-[135px] dark:border-primary/30 dark:bg-primary/15"
                                         >
-                                            <Calendar className="mr-1.5 size-3.5 text-primary" />
+                                            <Calendar className="mr-1.5 size-3.5 shrink-0 text-primary" />
                                             <SelectValue placeholder="Tahun Peta" />
                                         </SelectTrigger>
                                         <SelectContent>
@@ -945,6 +859,205 @@ export default function Welcome({
                                     </Select>
                                 )}
                             </div>
+                        </div>
+
+                        {/* 4-Column Uniform Layer Toggle Grid */}
+                        <div className="grid grid-cols-1 gap-2.5 p-4 sm:grid-cols-2 lg:grid-cols-4">
+                            {/* 1. Layer LP2B */}
+                            <button
+                                type="button"
+                                onClick={() => setShowLp2b((prev) => !prev)}
+                                aria-pressed={showLp2b}
+                                className={`flex cursor-pointer items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left transition-all ${
+                                    showLp2b
+                                        ? 'border-emerald-300 bg-emerald-50/75 shadow-2xs dark:border-emerald-500/40 dark:bg-emerald-500/12'
+                                        : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/80 dark:border-border dark:bg-card dark:hover:bg-secondary/40'
+                                }`}
+                            >
+                                <div className="flex min-w-0 items-center gap-2.5">
+                                    {loadingLp2b ? (
+                                        <Spinner className="size-3.5 shrink-0 text-emerald-600" />
+                                    ) : (
+                                        <span
+                                            className={`size-2.5 shrink-0 rounded-full ${
+                                                showLp2b
+                                                    ? 'bg-emerald-600 ring-4 ring-emerald-500/20'
+                                                    : 'bg-slate-300 dark:bg-slate-600'
+                                            }`}
+                                        />
+                                    )}
+                                    <div className="min-w-0">
+                                        <p
+                                            className={`truncate text-xs font-bold ${
+                                                showLp2b
+                                                    ? 'text-emerald-900 dark:text-emerald-200'
+                                                    : 'text-slate-600 dark:text-muted-foreground'
+                                            }`}
+                                        >
+                                            Layer LP2B
+                                        </p>
+                                        <p className="truncate font-mono text-[10px] text-slate-500 dark:text-muted-foreground">
+                                            {loadingLp2b &&
+                                            loadingProgress?.type === 'LP2B'
+                                                ? `Memuat ${loadingProgress.percent}%...`
+                                                : `${activeLp2bMaps.length} Kec · ${totalLp2bPolygons} Poligon`}
+                                        </p>
+                                    </div>
+                                </div>
+                                <span
+                                    className={`flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors ${
+                                        showLp2b
+                                            ? 'justify-end bg-emerald-600'
+                                            : 'justify-start bg-slate-200 dark:bg-slate-700'
+                                    }`}
+                                >
+                                    <span className="size-4 rounded-full bg-white shadow-xs" />
+                                </span>
+                            </button>
+
+                            {/* 2. Layer LSD */}
+                            <button
+                                type="button"
+                                onClick={() => setShowLsd((prev) => !prev)}
+                                aria-pressed={showLsd}
+                                className={`flex cursor-pointer items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left transition-all ${
+                                    showLsd
+                                        ? 'border-blue-300 bg-[#EAF4FF]/75 shadow-2xs dark:border-primary/40 dark:bg-primary/15'
+                                        : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/80 dark:border-border dark:bg-card dark:hover:bg-secondary/40'
+                                }`}
+                            >
+                                <div className="flex min-w-0 items-center gap-2.5">
+                                    {loadingLsd ? (
+                                        <Spinner className="size-3.5 shrink-0 text-primary" />
+                                    ) : (
+                                        <span
+                                            className={`size-2.5 shrink-0 rounded-full ${
+                                                showLsd
+                                                    ? 'bg-primary ring-4 ring-primary/20'
+                                                    : 'bg-slate-300 dark:bg-slate-600'
+                                            }`}
+                                        />
+                                    )}
+                                    <div className="min-w-0">
+                                        <p
+                                            className={`truncate text-xs font-bold ${
+                                                showLsd
+                                                    ? 'text-[#0B3B68] dark:text-blue-200'
+                                                    : 'text-slate-600 dark:text-muted-foreground'
+                                            }`}
+                                        >
+                                            Layer LSD
+                                        </p>
+                                        <p className="truncate font-mono text-[10px] text-slate-500 dark:text-muted-foreground">
+                                            {loadingLsd &&
+                                            loadingProgress?.type === 'LSD'
+                                                ? `Memuat ${loadingProgress.percent}%...`
+                                                : `${activeLsdMaps.length} Kec · ${totalLsdPolygons} Poligon`}
+                                        </p>
+                                    </div>
+                                </div>
+                                <span
+                                    className={`flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors ${
+                                        showLsd
+                                            ? 'justify-end bg-primary'
+                                            : 'justify-start bg-slate-200 dark:bg-slate-700'
+                                    }`}
+                                >
+                                    <span className="size-4 rounded-full bg-white shadow-xs" />
+                                </span>
+                            </button>
+
+                            {/* 3. Batas Kecamatan */}
+                            <button
+                                type="button"
+                                onClick={() =>
+                                    setShowKecamatan((prev) => !prev)
+                                }
+                                aria-pressed={showKecamatan}
+                                className={`flex cursor-pointer items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left transition-all ${
+                                    showKecamatan
+                                        ? 'border-amber-300 bg-[#FEF6D8]/75 shadow-2xs dark:border-amber-500/40 dark:bg-amber-500/12'
+                                        : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/80 dark:border-border dark:bg-card dark:hover:bg-secondary/40'
+                                }`}
+                            >
+                                <div className="flex min-w-0 items-center gap-2.5">
+                                    <span
+                                        className={`size-2.5 shrink-0 rounded-full ${
+                                            showKecamatan
+                                                ? 'bg-[#F59E0B] ring-4 ring-amber-500/20'
+                                                : 'bg-slate-300 dark:bg-slate-600'
+                                        }`}
+                                    />
+                                    <div className="min-w-0">
+                                        <p
+                                            className={`truncate text-xs font-bold ${
+                                                showKecamatan
+                                                    ? 'text-[#A16207] dark:text-amber-200'
+                                                    : 'text-slate-600 dark:text-muted-foreground'
+                                            }`}
+                                        >
+                                            Batas Kecamatan
+                                        </p>
+                                        <p className="truncate text-[10px] text-slate-500 dark:text-muted-foreground">
+                                            31 Wilayah Administrasi
+                                        </p>
+                                    </div>
+                                </div>
+                                <span
+                                    className={`flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors ${
+                                        showKecamatan
+                                            ? 'justify-end bg-[#F59E0B]'
+                                            : 'justify-start bg-slate-200 dark:bg-slate-700'
+                                    }`}
+                                >
+                                    <span className="size-4 rounded-full bg-white shadow-xs" />
+                                </span>
+                            </button>
+
+                            {/* 4. Batas Desa */}
+                            <button
+                                type="button"
+                                onClick={() => setShowDesa((prev) => !prev)}
+                                aria-pressed={showDesa}
+                                className={`flex cursor-pointer items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left transition-all ${
+                                    showDesa
+                                        ? 'border-cyan-300 bg-[#E2F7FC]/75 shadow-2xs dark:border-cyan-500/40 dark:bg-cyan-500/12'
+                                        : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/80 dark:border-border dark:bg-card dark:hover:bg-secondary/40'
+                                }`}
+                            >
+                                <div className="flex min-w-0 items-center gap-2.5">
+                                    <span
+                                        className={`size-2.5 shrink-0 rounded-full ${
+                                            showDesa
+                                                ? 'bg-[#0E8A9E] ring-4 ring-cyan-500/20'
+                                                : 'bg-slate-300 dark:bg-slate-600'
+                                        }`}
+                                    />
+                                    <div className="min-w-0">
+                                        <p
+                                            className={`truncate text-xs font-bold ${
+                                                showDesa
+                                                    ? 'text-[#0E8A9E] dark:text-cyan-200'
+                                                    : 'text-slate-600 dark:text-muted-foreground'
+                                            }`}
+                                        >
+                                            Batas Desa
+                                        </p>
+                                        <p className="truncate text-[10px] text-slate-500 dark:text-muted-foreground">
+                                            Batas Desa / Kelurahan
+                                        </p>
+                                    </div>
+                                </div>
+                                <span
+                                    className={`flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors ${
+                                        showDesa
+                                            ? 'justify-end bg-[#0E8A9E]'
+                                            : 'justify-start bg-slate-200 dark:bg-slate-700'
+                                    }`}
+                                >
+                                    <span className="size-4 rounded-full bg-white shadow-xs" />
+                                </span>
+                            </button>
                         </div>
                     </section>
 
@@ -1031,58 +1144,65 @@ export default function Welcome({
                     {/* Self-Service Coordinate Checker & Spatial Analysis Results */}
                     <section
                         id="cek-koordinat"
-                        className="grid grid-cols-1 gap-6 lg:grid-cols-12 scroll-mt-20"
+                        className="grid scroll-mt-20 grid-cols-1 items-stretch gap-6 lg:grid-cols-12"
                     >
                         {/* Left Column (6 cols): Pengecekan Mandiri Koordinat LP2B & LSD */}
-                        <div className="flex flex-col gap-5 lg:col-span-6">
-                            <Card>
-                                <CardHeader className="border-b border-border pb-4">
-                                    <div className="flex items-center justify-between">
-                                        <div className="flex items-center gap-2.5">
-                                            <div className="flex size-9 items-center justify-center rounded-[8px] bg-primary/10 text-primary">
-                                                <Crosshair className="size-5" />
-                                            </div>
-                                            <div>
-                                                <CardTitle className="text-base">
-                                                    Cek Mandiri Titik Koordinat
-                                                </CardTitle>
-                                                <CardDescription className="text-xs">
-                                                    Input koordinat manual atau
-                                                    baca otomatis dari GPS HP
-                                                </CardDescription>
-                                            </div>
+                        <div className="flex flex-col lg:col-span-6">
+                            <div className="flex h-full flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-border dark:bg-card">
+                                {/* Card Header */}
+                                <div className="flex items-center justify-between gap-3 border-b border-slate-200 bg-slate-50/70 px-5 py-4 dark:border-border dark:bg-secondary/40">
+                                    <div className="flex items-center gap-3">
+                                        <div className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-blue-200/80 bg-[#EAF4FF] text-primary dark:border-primary/30 dark:bg-primary/15">
+                                            <Crosshair
+                                                className="size-5"
+                                                strokeWidth={1.75}
+                                            />
                                         </div>
-                                        <Badge
-                                            variant="info"
-                                            className="font-mono text-[10px]"
-                                        >
-                                            WGS84
-                                        </Badge>
+                                        <div>
+                                            <h2 className="text-sm font-bold text-[#1E293B] sm:text-base dark:text-foreground">
+                                                Cek Mandiri Titik Koordinat
+                                            </h2>
+                                            <p className="text-xs text-slate-500 dark:text-muted-foreground">
+                                                Input koordinat manual atau baca
+                                                otomatis dari GPS perangkat
+                                            </p>
+                                        </div>
                                     </div>
-                                </CardHeader>
+                                    <Badge
+                                        variant="default"
+                                        className="shrink-0 font-mono text-[10px]"
+                                    >
+                                        WGS84
+                                    </Badge>
+                                </div>
 
-                                <CardContent className="space-y-4 pt-4">
-                                    {/* Automatic Mobile / Device GPS Button */}
-                                    <div className="rounded-[8px] border border-[#34A853]/30 bg-[#34A853]/[0.06] p-3.5">
+                                <div className="flex flex-1 flex-col justify-between space-y-5 p-5">
+                                    {/* Automatic Mobile / Device GPS Card (Cyan GovTech Tint) */}
+                                    <div className="rounded-2xl border border-cyan-200/80 bg-gradient-to-br from-[#E2F7FC] via-[#EDF9FD] to-[#F7FCFE] p-4 dark:border-cyan-500/25 dark:from-cyan-950/45 dark:via-cyan-950/25 dark:to-slate-900/50">
                                         <div className="flex items-start justify-between gap-3">
                                             <div className="space-y-1">
-                                                <p className="text-xs font-semibold text-foreground">
+                                                <p className="text-xs font-bold text-[#0F172A] dark:text-white">
                                                     Deteksi Otomatis Lokasi
                                                     Perangkat (GPS HP)
                                                 </p>
-                                                <p className="text-xs text-muted-foreground">
+                                                <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
                                                     Gunakan sensor GPS ponsel
                                                     Anda untuk membaca titik
                                                     koordinat lahan saat ini.
                                                 </p>
                                             </div>
-                                            <Navigation className="size-4 shrink-0 text-[#34A853]" />
+                                            <div className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-cyan-400/25 bg-cyan-500/15 text-[#0E8A9E] dark:text-cyan-300">
+                                                <Navigation
+                                                    className="size-4"
+                                                    strokeWidth={1.75}
+                                                />
+                                            </div>
                                         </div>
                                         <Button
                                             type="button"
                                             onClick={handleDetectDeviceGps}
                                             disabled={gpsLoading}
-                                            className="mt-3 w-full gap-2 bg-[#34A853] text-white hover:bg-[#2E9549]"
+                                            className="mt-3.5 w-full gap-2 rounded-xl bg-[#0E8A9E] text-white shadow-xs hover:bg-[#0B7385]"
                                         >
                                             {gpsLoading ? (
                                                 <Spinner className="text-white" />
@@ -1094,7 +1214,7 @@ export default function Welcome({
                                                 : 'Ambil Koordinat Otomatis dari HP'}
                                         </Button>
                                         {gpsAccuracyMeters !== null && (
-                                            <p className="mt-2 font-mono text-[11px] text-[#34A853]">
+                                            <p className="mt-2 font-mono text-[11px] font-semibold text-[#0E8A9E] dark:text-cyan-300">
                                                 Akurasi GPS perangkat: ±
                                                 {gpsAccuracyMeters} meter
                                             </p>
@@ -1104,12 +1224,12 @@ export default function Welcome({
                                     {/* Manual Coordinate Form */}
                                     <form
                                         onSubmit={handleManualCheckSubmit}
-                                        className="space-y-3.5"
+                                        className="space-y-4"
                                     >
                                         <div className="grid gap-1.5">
                                             <Label
                                                 htmlFor="quick-paste"
-                                                className="text-xs"
+                                                className="text-xs font-semibold text-slate-700 dark:text-slate-300"
                                             >
                                                 Tempel Cepat Koordinat (Format
                                                 Google Maps: Lat, Lng)
@@ -1128,11 +1248,11 @@ export default function Welcome({
                                             />
                                         </div>
 
-                                        <div className="grid grid-cols-2 gap-3">
+                                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                                             <div className="grid gap-1.5">
                                                 <Label
                                                     htmlFor="input-latitude"
-                                                    className="text-xs"
+                                                    className="text-xs font-semibold text-slate-700 dark:text-slate-300"
                                                 >
                                                     Latitude (Lintang)
                                                 </Label>
@@ -1155,7 +1275,7 @@ export default function Welcome({
                                             <div className="grid gap-1.5">
                                                 <Label
                                                     htmlFor="input-longitude"
-                                                    className="text-xs"
+                                                    className="text-xs font-semibold text-slate-700 dark:text-slate-300"
                                                 >
                                                     Longitude (Bujur)
                                                 </Label>
@@ -1176,13 +1296,13 @@ export default function Welcome({
                                             </div>
                                         </div>
 
-                                        {/* Quick Sample Coordinate Buttons */}
-                                        <div className="space-y-1.5">
-                                            <span className="block text-[11px] font-medium text-muted-foreground">
+                                        {/* Quick Sample Coordinate Pills */}
+                                        <div className="space-y-2 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 dark:border-border dark:bg-secondary/40">
+                                            <span className="block text-[11px] font-semibold text-slate-600 dark:text-muted-foreground">
                                                 Contoh Titik Uji Cepat (Kab.
                                                 Indramayu):
                                             </span>
-                                            <div className="flex flex-wrap gap-1.5">
+                                            <div className="flex flex-wrap gap-2">
                                                 <button
                                                     type="button"
                                                     onClick={() =>
@@ -1191,10 +1311,10 @@ export default function Welcome({
                                                             107.9212,
                                                         )
                                                     }
-                                                    className="rounded-[6px] border border-border bg-secondary px-2 py-1 font-mono text-[11px] text-foreground transition-colors hover:border-primary hover:text-primary"
+                                                    className="cursor-pointer rounded-full border border-blue-200 bg-[#EAF4FF]/70 px-3 py-1 font-mono text-[11px] font-semibold text-primary transition hover:bg-[#EAF4FF] dark:border-primary/30 dark:bg-primary/15"
                                                 >
-                                                    Sampel LP2B & LSD (-6.4945,
-                                                    107.9212)
+                                                    Sampel LP2B &amp; LSD
+                                                    (-6.4945, 107.9212)
                                                 </button>
                                                 <button
                                                     type="button"
@@ -1204,10 +1324,10 @@ export default function Welcome({
                                                             108.3258,
                                                         )
                                                     }
-                                                    className="rounded-[6px] border border-border bg-secondary px-2 py-1 font-mono text-[11px] text-foreground transition-colors hover:border-primary hover:text-primary"
+                                                    className="cursor-pointer rounded-full border border-slate-200 bg-white px-3 py-1 font-mono text-[11px] font-medium text-slate-700 transition hover:border-blue-200 hover:bg-[#EAF4FF]/60 hover:text-primary dark:border-border dark:bg-card dark:text-slate-300"
                                                 >
-                                                    Pusat Kab. Indramayu
-                                                    (-6.3373, 108.3258)
+                                                    Pusat Indramayu (-6.3373,
+                                                    108.3258)
                                                 </button>
                                             </div>
                                         </div>
@@ -1226,7 +1346,7 @@ export default function Welcome({
 
                                         <Button
                                             type="submit"
-                                            className="w-full gap-2"
+                                            className="h-11 w-full gap-2 rounded-xl"
                                             disabled={checkingCoordinate}
                                         >
                                             {checkingCoordinate ? (
@@ -1234,244 +1354,302 @@ export default function Welcome({
                                             ) : (
                                                 <Search className="size-4" />
                                             )}
-                                            Cek Status Kawasan LP2B & LSD
+                                            Cek Status Kawasan LP2B &amp; LSD
                                         </Button>
                                     </form>
-                                </CardContent>
-                            </Card>
+                                </div>
+                            </div>
                         </div>
 
-                        {/* Right Column (6 cols): Hasil Analisis Spasial Card + Metadata Peta Dasar */}
-                        <div className="flex flex-col gap-5 lg:col-span-6">
-                            <Card className="border-primary/30">
-                                <CardHeader className="border-b border-border pb-3">
-                                    <div className="flex items-center justify-between">
-                                        <CardTitle className="flex items-center gap-2 text-base">
-                                            <ShieldCheck className="size-5 text-primary" />
-                                            Hasil Pengecekan Status Kawasan
-                                        </CardTitle>
-                                        {checkResult && (
-                                            <span className="font-mono text-xs text-muted-foreground">
-                                                Tahun {checkResult.year}
-                                            </span>
-                                        )}
-                                    </div>
-                                </CardHeader>
-
-                                <CardContent className="pt-4">
-                                    {!checkResult ? (
-                                        <div className="rounded-[8px] border border-dashed border-border bg-secondary/40 p-6 text-center">
-                                            <MapPin className="mx-auto mb-2 size-7 text-muted-foreground" />
-                                            <p className="text-sm font-medium text-foreground">
-                                                Belum Ada Titik yang Diperiksa
+                        {/* Right Column (6 cols): Hasil Pengecekan Status Kawasan */}
+                        <div className="flex flex-col lg:col-span-6">
+                            <div className="flex h-full flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-border dark:bg-card">
+                                {/* Card Header */}
+                                <div className="flex items-center justify-between gap-3 border-b border-slate-200 bg-slate-50/70 px-5 py-4 dark:border-border dark:bg-secondary/40">
+                                    <div className="flex items-center gap-3">
+                                        <div className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-blue-200/80 bg-[#EAF4FF] text-primary dark:border-primary/30 dark:bg-primary/15">
+                                            <ShieldCheck
+                                                className="size-5"
+                                                strokeWidth={1.75}
+                                            />
+                                        </div>
+                                        <div>
+                                            <h2 className="text-sm font-bold text-[#1E293B] sm:text-base dark:text-foreground">
+                                                Hasil Pengecekan Status Kawasan
+                                            </h2>
+                                            <p className="text-xs text-slate-500 dark:text-muted-foreground">
+                                                Verifikasi spasial terhadap
+                                                poligon LP2B &amp; LSD resmi
                                             </p>
-                                            <p className="mt-1 text-xs text-muted-foreground">
-                                                Masukkan koordinat Latitude &
-                                                Longitude, tekan tombol GPS HP,
-                                                atau klik langsung pada peta di
-                                                atas untuk melihat status LP2B
-                                                dan LSD.
+                                        </div>
+                                    </div>
+                                    <Badge
+                                        variant={
+                                            checkResult ? 'default' : 'outline'
+                                        }
+                                        className="shrink-0 font-mono text-[10px]"
+                                    >
+                                        {checkResult
+                                            ? `Tahun ${checkResult.year}`
+                                            : `Peta ${selectedYear}`}
+                                    </Badge>
+                                </div>
+
+                                <div className="flex flex-1 flex-col p-5">
+                                    {!checkResult ? (
+                                        <div className="flex flex-1 flex-col items-center justify-center rounded-2xl border border-dashed border-slate-200 bg-slate-50/60 p-8 text-center dark:border-border dark:bg-secondary/30">
+                                            <div className="mb-4 flex size-14 items-center justify-center rounded-2xl border border-blue-200/80 bg-[#EAF4FF] text-primary dark:border-primary/30 dark:bg-primary/15">
+                                                <MapPin
+                                                    className="size-7"
+                                                    strokeWidth={1.75}
+                                                />
+                                            </div>
+                                            <h3 className="text-base font-bold text-[#0F172A] dark:text-foreground">
+                                                Belum Ada Titik yang Diperiksa
+                                            </h3>
+                                            <p className="mt-1.5 max-w-sm text-xs leading-relaxed text-slate-500 sm:text-sm dark:text-muted-foreground">
+                                                Masukkan koordinat Latitude
+                                                &amp; Longitude di samping,
+                                                tekan tombol GPS HP, atau klik
+                                                langsung pada peta di atas untuk
+                                                melihat status kawasan LP2B dan
+                                                LSD.
                                             </p>
                                         </div>
                                     ) : (
-                                        <div className="space-y-4">
-                                            {/* Status LP2B & LSD Dual Status Cards */}
-                                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                                                {/* LP2B Status */}
+                                        <div className="flex flex-1 flex-col justify-between gap-4">
+                                            {/* Status LP2B & LSD Dual Tinted Cards */}
+                                            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                                                {/* LP2B Status Card */}
                                                 <div
-                                                    className={`rounded-[8px] border p-3.5 ${
+                                                    className={`flex flex-col justify-between rounded-2xl border p-4 ${
                                                         checkResult.lp2b.inside
-                                                            ? 'border-[#34A853] bg-[#34A853]/10'
-                                                            : 'border-border bg-secondary/50'
+                                                            ? 'border-emerald-200 bg-gradient-to-br from-emerald-50 via-[#F2FDF7] to-white dark:border-emerald-500/35 dark:from-emerald-950/45 dark:to-slate-900/50'
+                                                            : 'border-slate-200 bg-slate-50/70 dark:border-border dark:bg-secondary/40'
                                                     }`}
                                                 >
-                                                    <div className="flex items-center justify-between">
-                                                        <span className="text-xs font-semibold tracking-wider uppercase">
-                                                            Status LP2B
-                                                        </span>
-                                                        <Sprout
-                                                            className={`size-4 ${
-                                                                checkResult.lp2b
-                                                                    .inside
-                                                                    ? 'text-[#34A853]'
-                                                                    : 'text-muted-foreground'
-                                                            }`}
-                                                        />
-                                                    </div>
-                                                    <div className="mt-2">
-                                                        {checkResult.lp2b
-                                                            .inside ? (
-                                                            <Badge
-                                                                variant="success"
-                                                                className="gap-1"
+                                                    <div>
+                                                        <div className="flex items-center justify-between gap-2">
+                                                            <span className="text-[11px] font-bold tracking-wider text-slate-500 uppercase dark:text-muted-foreground">
+                                                                Status LP2B
+                                                            </span>
+                                                            <span
+                                                                className={`flex size-8 items-center justify-center rounded-lg ${
+                                                                    checkResult
+                                                                        .lp2b
+                                                                        .inside
+                                                                        ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                                                        : 'bg-slate-200/70 text-slate-400 dark:bg-slate-800'
+                                                                }`}
                                                             >
-                                                                <CheckCircle2 className="size-3" />
-                                                                MASUK LP2B
-                                                            </Badge>
-                                                        ) : (
-                                                            <Badge variant="secondary">
-                                                                BUKAN LP2B
-                                                            </Badge>
-                                                        )}
+                                                                <Sprout className="size-4" />
+                                                            </span>
+                                                        </div>
+                                                        <div className="mt-3">
+                                                            {checkResult.lp2b
+                                                                .inside ? (
+                                                                <Badge
+                                                                    variant="success"
+                                                                    className="gap-1.5 px-3 py-1 text-xs"
+                                                                >
+                                                                    <CheckCircle2 className="size-3.5" />
+                                                                    MASUK LP2B
+                                                                </Badge>
+                                                            ) : (
+                                                                <Badge
+                                                                    variant="secondary"
+                                                                    className="px-3 py-1 text-xs"
+                                                                >
+                                                                    BUKAN LP2B
+                                                                </Badge>
+                                                            )}
+                                                        </div>
                                                     </div>
-                                                    <p className="mt-2 text-xs text-muted-foreground">
+                                                    <p className="mt-3 text-xs leading-relaxed text-slate-600 dark:text-muted-foreground">
                                                         {checkResult.lp2b.inside
-                                                            ? 'Titik koordinat berada di dalam kawasan Lahan Pertanian Pangan Berkelanjutan.'
-                                                            : 'Titik koordinat berada di luar poligon LP2B aktif.'}
+                                                            ? 'Titik berada di dalam kawasan Lahan Pertanian Pangan Berkelanjutan.'
+                                                            : 'Titik berada di luar poligon LP2B aktif.'}
                                                     </p>
                                                 </div>
 
-                                                {/* LSD Status */}
+                                                {/* LSD Status Card */}
                                                 <div
-                                                    className={`rounded-[8px] border p-3.5 ${
+                                                    className={`flex flex-col justify-between rounded-2xl border p-4 ${
                                                         checkResult.lsd.inside
-                                                            ? 'border-primary bg-primary/10'
-                                                            : 'border-border bg-secondary/50'
+                                                            ? 'border-blue-200 bg-gradient-to-br from-[#EAF4FF] via-[#F2F8FF] to-white dark:border-primary/40 dark:from-blue-950/45 dark:to-slate-900/50'
+                                                            : 'border-slate-200 bg-slate-50/70 dark:border-border dark:bg-secondary/40'
                                                     }`}
                                                 >
-                                                    <div className="flex items-center justify-between">
-                                                        <span className="text-xs font-semibold tracking-wider uppercase">
-                                                            Status LSD
-                                                        </span>
-                                                        <MapPinned
-                                                            className={`size-4 ${
-                                                                checkResult.lsd
-                                                                    .inside
-                                                                    ? 'text-primary'
-                                                                    : 'text-muted-foreground'
-                                                            }`}
-                                                        />
-                                                    </div>
-                                                    <div className="mt-2">
-                                                        {checkResult.lsd
-                                                            .inside ? (
-                                                            <Badge
-                                                                variant="default"
-                                                                className="gap-1"
+                                                    <div>
+                                                        <div className="flex items-center justify-between gap-2">
+                                                            <span className="text-[11px] font-bold tracking-wider text-slate-500 uppercase dark:text-muted-foreground">
+                                                                Status LSD
+                                                            </span>
+                                                            <span
+                                                                className={`flex size-8 items-center justify-center rounded-lg ${
+                                                                    checkResult
+                                                                        .lsd
+                                                                        .inside
+                                                                        ? 'bg-primary/15 text-primary'
+                                                                        : 'bg-slate-200/70 text-slate-400 dark:bg-slate-800'
+                                                                }`}
                                                             >
-                                                                <CheckCircle2 className="size-3" />
-                                                                MASUK LSD
-                                                            </Badge>
-                                                        ) : (
-                                                            <Badge variant="secondary">
-                                                                BUKAN LSD
-                                                            </Badge>
-                                                        )}
+                                                                <MapPinned className="size-4" />
+                                                            </span>
+                                                        </div>
+                                                        <div className="mt-3">
+                                                            {checkResult.lsd
+                                                                .inside ? (
+                                                                <Badge
+                                                                    variant="default"
+                                                                    className="gap-1.5 px-3 py-1 text-xs"
+                                                                >
+                                                                    <CheckCircle2 className="size-3.5" />
+                                                                    MASUK LSD
+                                                                </Badge>
+                                                            ) : (
+                                                                <Badge
+                                                                    variant="secondary"
+                                                                    className="px-3 py-1 text-xs"
+                                                                >
+                                                                    BUKAN LSD
+                                                                </Badge>
+                                                            )}
+                                                        </div>
                                                     </div>
-                                                    <p className="mt-2 text-xs text-muted-foreground">
+                                                    <p className="mt-3 text-xs leading-relaxed text-slate-600 dark:text-muted-foreground">
                                                         {checkResult.lsd.inside
-                                                            ? 'Titik koordinat berada di dalam kawasan Lahan Sawah yang Dilindungi.'
-                                                            : 'Titik koordinat berada di luar poligon Lahan Sawah yang Dilindungi.'}
+                                                            ? 'Titik berada di dalam kawasan Lahan Sawah yang Dilindungi.'
+                                                            : 'Titik berada di luar poligon Lahan Sawah yang Dilindungi.'}
                                                     </p>
                                                 </div>
                                             </div>
 
                                             {/* Administrative Location Details */}
-                                            <div className="space-y-2 rounded-[8px] border border-border bg-secondary/40 p-3.5 text-xs">
-                                                <div className="flex items-center justify-between border-b border-border pb-2">
-                                                    <span className="text-muted-foreground">
-                                                        Koordinat Uji (Lat, Lng)
-                                                    </span>
-                                                    <span className="font-mono font-semibold text-foreground">
-                                                        {checkResult.coordinate.latitude.toFixed(
-                                                            6,
-                                                        )}
-                                                        ,{' '}
-                                                        {checkResult.coordinate.longitude.toFixed(
-                                                            6,
-                                                        )}
+                                            <div className="overflow-hidden rounded-2xl border border-slate-200 bg-slate-50/60 dark:border-border dark:bg-secondary/35">
+                                                <div className="border-b border-slate-200 bg-white/70 px-4 py-2.5 dark:border-border dark:bg-card/50">
+                                                    <span className="text-[11px] font-bold tracking-wider text-slate-500 uppercase dark:text-muted-foreground">
+                                                        Rincian Lokasi
+                                                        Administratif
                                                     </span>
                                                 </div>
-
-                                                <div className="flex items-center justify-between border-b border-border pb-2">
-                                                    <span className="text-muted-foreground">
-                                                        Status Wilayah Indramayu
-                                                    </span>
-                                                    <span className="font-medium text-foreground">
-                                                        {checkResult.in_indramayu
-                                                            ? 'Di Dalam Kab. Indramayu'
-                                                            : 'Di Luar Kab. Indramayu'}
-                                                    </span>
-                                                </div>
-
-                                                <div className="flex items-center justify-between border-b border-border pb-2">
-                                                    <span className="text-muted-foreground">
-                                                        Kecamatan
-                                                    </span>
-                                                    <span className="font-semibold text-foreground">
-                                                        {String(
-                                                            checkResult
-                                                                .kecamatan
-                                                                ?.nmkec ??
-                                                                checkResult.desa
-                                                                    ?.KECAMATAN ??
-                                                                '-',
-                                                        )}
-                                                    </span>
-                                                </div>
-
-                                                <div className="flex items-center justify-between">
-                                                    <span className="text-muted-foreground">
-                                                        Desa / Kelurahan
-                                                    </span>
-                                                    <span className="font-semibold text-foreground">
-                                                        {String(
-                                                            checkResult.desa
-                                                                ?.DESA ?? '-',
-                                                        )}
-                                                    </span>
-                                                </div>
-
-                                                {checkResult.desa?.Luas_Ha !==
-                                                    undefined && (
-                                                    <div className="flex items-center justify-between border-t border-border pt-2">
-                                                        <span className="text-muted-foreground">
-                                                            Luas Wilayah Desa
+                                                <div className="divide-y divide-slate-200/80 px-4 text-xs dark:divide-border">
+                                                    <div className="flex items-center justify-between gap-3 py-2.5">
+                                                        <span className="text-slate-500 dark:text-muted-foreground">
+                                                            Koordinat Uji (Lat,
+                                                            Lng)
                                                         </span>
-                                                        <span className="font-mono text-foreground">
-                                                            {String(
-                                                                checkResult.desa
-                                                                    .Luas_Ha,
-                                                            )}{' '}
-                                                            Ha
+                                                        <span className="font-mono font-bold text-[#0F172A] dark:text-foreground">
+                                                            {checkResult.coordinate.latitude.toFixed(
+                                                                6,
+                                                            )}
+                                                            ,{' '}
+                                                            {checkResult.coordinate.longitude.toFixed(
+                                                                6,
+                                                            )}
                                                         </span>
                                                     </div>
-                                                )}
+
+                                                    <div className="flex items-center justify-between gap-3 py-2.5">
+                                                        <span className="text-slate-500 dark:text-muted-foreground">
+                                                            Wilayah Administrasi
+                                                        </span>
+                                                        <Badge
+                                                            variant={
+                                                                checkResult.in_indramayu
+                                                                    ? 'success'
+                                                                    : 'secondary'
+                                                            }
+                                                            className="text-[11px]"
+                                                        >
+                                                            {checkResult.in_indramayu
+                                                                ? 'Di Dalam Kab. Indramayu'
+                                                                : 'Di Luar Kab. Indramayu'}
+                                                        </Badge>
+                                                    </div>
+
+                                                    <div className="flex items-center justify-between gap-3 py-2.5">
+                                                        <span className="text-slate-500 dark:text-muted-foreground">
+                                                            Kecamatan
+                                                        </span>
+                                                        <span className="font-bold text-[#0F172A] dark:text-foreground">
+                                                            {String(
+                                                                checkResult
+                                                                    .kecamatan
+                                                                    ?.nmkec ??
+                                                                    checkResult
+                                                                        .desa
+                                                                        ?.KECAMATAN ??
+                                                                    '-',
+                                                            )}
+                                                        </span>
+                                                    </div>
+
+                                                    <div className="flex items-center justify-between gap-3 py-2.5">
+                                                        <span className="text-slate-500 dark:text-muted-foreground">
+                                                            Desa / Kelurahan
+                                                        </span>
+                                                        <span className="font-bold text-[#0F172A] dark:text-foreground">
+                                                            {String(
+                                                                checkResult.desa
+                                                                    ?.DESA ??
+                                                                    '-',
+                                                            )}
+                                                        </span>
+                                                    </div>
+
+                                                    {checkResult.desa
+                                                        ?.Luas_Ha !==
+                                                        undefined && (
+                                                        <div className="flex items-center justify-between gap-3 py-2.5">
+                                                            <span className="text-slate-500 dark:text-muted-foreground">
+                                                                Luas Wilayah
+                                                                Desa
+                                                            </span>
+                                                            <span className="font-mono font-bold text-[#0F172A] dark:text-foreground">
+                                                                {String(
+                                                                    checkResult
+                                                                        .desa
+                                                                        .Luas_Ha,
+                                                                )}{' '}
+                                                                Ha
+                                                            </span>
+                                                        </div>
+                                                    )}
+                                                </div>
                                             </div>
                                         </div>
                                     )}
-                                </CardContent>
-                            </Card>
 
-                            {/* Metadata Peta Dasar & Layer Tahunan Card */}
-                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                                <div className="flex items-center gap-3 rounded-[8px] border border-border bg-card p-3.5">
-                                    <div className="flex size-9 shrink-0 items-center justify-center rounded-[8px] bg-[#FBBC05]/15 text-[#B06000] dark:text-[#FDD663]">
-                                        <FileCode2 className="size-4" />
-                                    </div>
-                                    <div className="min-w-0">
-                                        <p className="text-xs font-semibold text-foreground">
-                                            Peta Dasar Kecamatan Indramayu
-                                        </p>
-                                        <p className="truncate font-mono text-[11px] text-muted-foreground">
-                                            /peta/indramayu_kecamatan.json (31
-                                            Kecamatan)
-                                        </p>
-                                    </div>
-                                </div>
-
-                                <div className="flex items-center gap-3 rounded-[8px] border border-border bg-card p-3.5">
-                                    <div className="flex size-9 shrink-0 items-center justify-center rounded-[8px] bg-[#00BCD4]/15 text-[#00838F] dark:text-[#4DD0E1]">
-                                        <FileCode2 className="size-4" />
-                                    </div>
-                                    <div className="min-w-0">
-                                        <p className="text-xs font-semibold text-foreground">
-                                            Peta Dasar Desa Indramayu
-                                        </p>
-                                        <p className="truncate font-mono text-[11px] text-muted-foreground">
-                                            /peta/indramayu_desa.json (Batas
-                                            Desa)
-                                        </p>
+                                    {/* Disclaimer / Official Verification Notice */}
+                                    <div
+                                        role="note"
+                                        className="mt-4 flex items-start gap-3 rounded-xl border border-amber-200/90 bg-gradient-to-br from-[#FEF6D8] via-[#FEF9E7] to-[#FFFDF5] p-3.5 text-xs leading-relaxed text-[#92400E] dark:border-amber-500/30 dark:from-amber-950/45 dark:via-amber-950/25 dark:to-slate-900/50 dark:text-amber-200"
+                                    >
+                                        <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg border border-amber-400/30 bg-amber-500/15 text-[#A16207] dark:text-amber-300">
+                                            <AlertTriangle
+                                                className="size-4"
+                                                strokeWidth={1.75}
+                                            />
+                                        </span>
+                                        <div className="space-y-0.5">
+                                            <p className="font-bold text-[#78350F] dark:text-amber-200">
+                                                Perhatian — Informasi Indikatif
+                                            </p>
+                                            <p>
+                                                Hasil pengecekan mandiri ini
+                                                bersifat indikatif dan belum
+                                                tentu akurat 100%. Untuk hasil
+                                                verifikasi yang resmi dan
+                                                akurat, silakan menghubungi{' '}
+                                                <strong className="font-semibold text-[#78350F] dark:text-amber-100">
+                                                    Dinas Ketahanan Pangan dan
+                                                    Pertanian Kab. Indramayu
+                                                    Bidang Tanaman Pangan
+                                                </strong>
+                                                .
+                                            </p>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
