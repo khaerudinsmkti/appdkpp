@@ -18,7 +18,6 @@ import {
     ShieldCheck,
     SlidersHorizontal,
     Sprout,
-    UserPlus,
 } from 'lucide-react';
 import {
     type FormEvent,
@@ -58,7 +57,7 @@ import {
     parseCombinedCoordinate,
     type SpatialMapItem,
 } from '@/lib/geo-utils';
-import { dashboard, login, register } from '@/routes';
+import { dashboard, login } from '@/routes';
 import { checkCoordinate as checkCoordinateRoute } from '@/routes/peta';
 import { index as spatialMapsIndex } from '@/routes/spatial-maps';
 
@@ -758,24 +757,13 @@ export default function Welcome({
                                     </Link>
                                 </>
                             ) : (
-                                <>
-                                    <Link
-                                        href={login()}
-                                        className="inline-flex h-9 items-center gap-2 rounded-xl border border-white/15 bg-white/10 px-3.5 text-xs font-semibold text-white transition hover:bg-white/15"
-                                    >
-                                        <LogIn className="size-3.5" />
-                                        Masuk Admin
-                                    </Link>
-                                    {canRegister && (
-                                        <Link
-                                            href={register()}
-                                            className="inline-flex h-9 items-center gap-2 rounded-xl bg-[#2574C7] px-3.5 text-xs font-semibold text-white shadow-sm transition hover:bg-[#1D85E5]"
-                                        >
-                                            <UserPlus className="size-3.5" />
-                                            Daftar
-                                        </Link>
-                                    )}
-                                </>
+                                <Link
+                                    href={login()}
+                                    className="inline-flex h-9 items-center gap-2 rounded-xl border border-white/15 bg-white/10 px-3.5 text-xs font-semibold text-white transition hover:bg-white/15"
+                                >
+                                    <LogIn className="size-3.5" />
+                                    Masuk Admin
+                                </Link>
                             )}
                         </nav>
                     </div>
