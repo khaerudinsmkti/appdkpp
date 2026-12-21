@@ -10,8 +10,16 @@ export type User = {
     [key: string]: unknown;
 };
 
+export type AuthRole = {
+    id: number;
+    slug: string;
+    name: string;
+};
+
 export type Auth = {
     user: User;
+    role?: AuthRole | null;
+    permissions?: string[];
 };
 
 export type Passkey = {

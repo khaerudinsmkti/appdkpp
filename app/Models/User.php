@@ -7,6 +7,7 @@ use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
@@ -27,7 +28,7 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['name', 'email', 'password'])]
+#[Fillable(['name', 'email', 'password', 'role_id'])]
 #[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
 class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
 {
@@ -46,5 +47,37 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
             'password' => 'hashed',
             'two_factor_confirmed_at' => 'datetime',
         ];
+    }
+
+    public function role(): BelongsTo
+    {
+        return $this->belongsTo(Role::class);
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    public function getPermissionSlugs(): array
+    {
+        $role = $this->relationLoaded('role') ? $this->role : $this->role()->with('permissions')->first();
+
+        if (! $role) {
+            return [];
+        }
+
+        if ($role->slug === 'super_admin') {
+            return Permission::query()->pluck('slug')->all();
+        }
+
+        if (! $role->relationLoaded('permissions')) {
+            $role->load('permissions');
+        }
+
+        return $role->permissions->pluck('slug')->values()->all();
+    }
+
+    public function hasPermission(string $permissionSlug): bool
+    {
+        return in_array($permissionSlug, $this->getPermissionSlugs(), true);
     }
 }

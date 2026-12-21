@@ -559,138 +559,66 @@ export default function AdminSpatialMapsIndex({
                         badge={`Pemutakhiran ${stats.latestYear} • ${stats.totalMaps} File`}
                     />
 
-                    {/* 4-Column GovTech Tinted KPI Summary Row */}
-                    <div className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2 xl:grid-cols-4">
-                        {/* KPI 1: Total File Kecamatan (Soft Blue) */}
-                        <div className="flex flex-col justify-between rounded-2xl border border-blue-200/70 bg-gradient-to-br from-[#EAF4FF] via-[#F3F8FF] to-white p-4 dark:border-blue-500/25 dark:from-blue-950/40 dark:via-blue-950/20 dark:to-slate-900/50">
-                            <div className="flex items-start justify-between gap-3">
-                                <div className="min-w-0">
-                                    <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-                                        Total File Kecamatan
-                                    </p>
-                                    <p className="mt-2 text-2xl font-extrabold tracking-tight text-[#0F172A] dark:text-white">
-                                        {stats.totalMaps}
-                                    </p>
-                                </div>
-                                <div className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-blue-300/40 bg-primary/10 text-primary dark:bg-primary/20">
-                                    <Layers className="size-5" strokeWidth={1.75} />
-                                </div>
-                            </div>
-                            <div className="mt-4 space-y-1.5">
-                                <div className="h-1.5 overflow-hidden rounded-full bg-blue-200/60 dark:bg-blue-900/50">
-                                    <div
-                                        className="h-full rounded-full bg-primary transition-all"
-                                        style={{
-                                            width: `${stats.totalMaps > 0 ? Math.round((stats.activeCount / stats.totalMaps) * 100) : 0}%`,
-                                        }}
-                                    />
-                                </div>
-                                <p className="text-[11px] font-medium text-slate-600 dark:text-slate-400">
-                                    <strong className="text-[#0F172A] dark:text-white">
-                                        {stats.activeCount}
-                                    </strong>{' '}
-                                    file aktif di portal publik
+                    {/* 4-Column Compact Horizontal KPI Row */}
+                    <div className="grid grid-cols-2 gap-3 px-4 py-3 lg:grid-cols-4">
+                        <div className="flex items-center gap-3 rounded-xl border border-blue-200/70 bg-gradient-to-br from-[#EAF4FF] via-[#F3F8FF] to-white px-3 py-2.5 dark:border-blue-500/25 dark:from-blue-950/40 dark:to-slate-900/50">
+                            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/12 text-primary">
+                                <Layers className="size-4" strokeWidth={1.75} />
+                            </span>
+                            <div className="min-w-0">
+                                <p className="text-base leading-tight font-extrabold text-[#0F172A] dark:text-white">
+                                    {stats.totalMaps}
+                                    <span className="ml-1.5 text-[11px] font-medium text-slate-500">
+                                        ({stats.activeCount} aktif)
+                                    </span>
+                                </p>
+                                <p className="truncate text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                                    Total File Kecamatan
                                 </p>
                             </div>
                         </div>
 
-                        {/* KPI 2: File LP2B Kecamatan (Cyan) */}
-                        <div className="flex flex-col justify-between rounded-2xl border border-cyan-200/70 bg-gradient-to-br from-[#E2F7FC] via-[#EDF9FD] to-[#F7FCFE] p-4 dark:border-cyan-500/25 dark:from-cyan-950/45 dark:via-cyan-950/25 dark:to-slate-900/50">
-                            <div className="flex items-start justify-between gap-3">
-                                <div className="min-w-0">
-                                    <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-                                        File LP2B Kecamatan
-                                    </p>
-                                    <p className="mt-2 text-2xl font-extrabold tracking-tight text-[#0F172A] dark:text-white">
-                                        {stats.lp2bCount}
-                                    </p>
-                                </div>
-                                <div className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-cyan-400/25 bg-cyan-500/15 text-[#0E8A9E] dark:text-cyan-300">
-                                    <Sprout className="size-5" strokeWidth={1.75} />
-                                </div>
-                            </div>
-                            <div className="mt-4 space-y-1.5">
-                                <div className="h-1.5 overflow-hidden rounded-full bg-cyan-200/60 dark:bg-cyan-900/50">
-                                    <div
-                                        className="h-full rounded-full bg-[#0E8A9E] transition-all"
-                                        style={{
-                                            width: `${stats.totalMaps > 0 ? Math.round((stats.lp2bCount / stats.totalMaps) * 100) : 0}%`,
-                                        }}
-                                    />
-                                </div>
-                                <p className="truncate text-[11px] font-medium text-slate-600 dark:text-slate-400">
-                                    Lahan Pertanian Pangan Berkelanjutan
+                        <div className="flex items-center gap-3 rounded-xl border border-cyan-200/70 bg-gradient-to-br from-[#E2F7FC] via-[#EDF9FD] to-[#F7FCFE] px-3 py-2.5 dark:border-cyan-500/25 dark:from-cyan-950/40 dark:to-slate-900/50">
+                            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-cyan-500/15 text-[#0E8A9E]">
+                                <Sprout className="size-4" strokeWidth={1.75} />
+                            </span>
+                            <div className="min-w-0">
+                                <p className="text-base leading-tight font-extrabold text-[#0F172A] dark:text-white">
+                                    {stats.lp2bCount}
+                                </p>
+                                <p className="truncate text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                                    File LP2B Kecamatan
                                 </p>
                             </div>
                         </div>
 
-                        {/* KPI 3: File LSD Kecamatan (Amber) */}
-                        <div className="flex flex-col justify-between rounded-2xl border border-amber-200/80 bg-gradient-to-br from-[#FEF6D8] via-[#FEF9E7] to-[#FFFDF5] p-4 dark:border-amber-500/25 dark:from-amber-950/40 dark:via-amber-950/20 dark:to-slate-900/50">
-                            <div className="flex items-start justify-between gap-3">
-                                <div className="min-w-0">
-                                    <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-                                        File LSD Kecamatan
-                                    </p>
-                                    <p className="mt-2 text-2xl font-extrabold tracking-tight text-[#0F172A] dark:text-white">
-                                        {stats.lsdCount}
-                                    </p>
-                                </div>
-                                <div className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-amber-400/30 bg-amber-500/15 text-[#A16207] dark:text-amber-300">
-                                    <MapPinned className="size-5" strokeWidth={1.75} />
-                                </div>
-                            </div>
-                            <div className="mt-4 space-y-1.5">
-                                <div className="h-1.5 overflow-hidden rounded-full bg-amber-200/60 dark:bg-amber-900/50">
-                                    <div
-                                        className="h-full rounded-full bg-[#A16207] transition-all dark:bg-amber-400"
-                                        style={{
-                                            width: `${stats.totalMaps > 0 ? Math.round((stats.lsdCount / stats.totalMaps) * 100) : 0}%`,
-                                        }}
-                                    />
-                                </div>
-                                <p className="truncate text-[11px] font-medium text-slate-600 dark:text-slate-400">
-                                    Lahan Sawah yang Dilindungi
+                        <div className="flex items-center gap-3 rounded-xl border border-amber-200/80 bg-gradient-to-br from-[#FEF6D8] via-[#FEF9E7] to-[#FFFDF5] px-3 py-2.5 dark:border-amber-500/25 dark:from-amber-950/40 dark:to-slate-900/50">
+                            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-amber-500/15 text-[#A16207]">
+                                <MapPinned className="size-4" strokeWidth={1.75} />
+                            </span>
+                            <div className="min-w-0">
+                                <p className="text-base leading-tight font-extrabold text-[#0F172A] dark:text-white">
+                                    {stats.lsdCount}
+                                </p>
+                                <p className="truncate text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                                    File LSD Kecamatan
                                 </p>
                             </div>
                         </div>
 
-                        {/* KPI 4: Cakupan Kecamatan (Emerald) */}
-                        <div className="flex flex-col justify-between rounded-2xl border border-emerald-200/75 bg-gradient-to-br from-[#ECFDF5] via-[#F3FDF8] to-white p-4 dark:border-emerald-500/25 dark:from-emerald-950/40 dark:via-emerald-950/20 dark:to-slate-900/50">
-                            <div className="flex items-start justify-between gap-3">
-                                <div className="min-w-0">
-                                    <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-                                        Cakupan Kecamatan
-                                    </p>
-                                    <p className="mt-2 text-2xl font-extrabold tracking-tight text-[#0F172A] dark:text-white">
-                                        {stats.kecamatanCovered ?? 0}
-                                        <span className="ml-1 text-sm font-semibold text-slate-500">
-                                            / 31 Kec
-                                        </span>
-                                    </p>
-                                </div>
-                                <div className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-emerald-400/30 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
-                                    <MapPin className="size-5" strokeWidth={1.75} />
-                                </div>
-                            </div>
-                            <div className="mt-4 space-y-1.5">
-                                <div className="h-1.5 overflow-hidden rounded-full bg-emerald-200/60 dark:bg-emerald-900/50">
-                                    <div
-                                        className="h-full rounded-full bg-emerald-600 transition-all dark:bg-emerald-400"
-                                        style={{
-                                            width: `${Math.min(100, Math.round(((stats.kecamatanCovered ?? 0) / 31) * 100))}%`,
-                                        }}
-                                    />
-                                </div>
-                                <p className="text-[11px] font-medium text-slate-600 dark:text-slate-400">
-                                    {Math.min(
-                                        100,
-                                        Math.round(
-                                            ((stats.kecamatanCovered ?? 0) /
-                                                31) *
-                                                100,
-                                        ),
-                                    )}
-                                    % wilayah Kab. Indramayu terpetakan
+                        <div className="flex items-center gap-3 rounded-xl border border-emerald-200/75 bg-gradient-to-br from-[#ECFDF5] via-[#F3FDF8] to-white px-3 py-2.5 dark:border-emerald-500/25 dark:from-emerald-950/40 dark:to-slate-900/50">
+                            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-700">
+                                <MapPin className="size-4" strokeWidth={1.75} />
+                            </span>
+                            <div className="min-w-0">
+                                <p className="text-base leading-tight font-extrabold text-[#0F172A] dark:text-white">
+                                    {stats.kecamatanCovered ?? 0}
+                                    <span className="ml-1 text-xs font-semibold text-slate-500">
+                                        / 31 Kec
+                                    </span>
+                                </p>
+                                <p className="truncate text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                                    Cakupan Kecamatan
                                 </p>
                             </div>
                         </div>

@@ -137,7 +137,7 @@ export function AppSidebarHeader({
                     <div className="flex items-center gap-2.5 px-3 py-1.5 text-left">
                         <div className="max-w-[165px]">
                             <p className="text-xs leading-tight font-bold text-[#1E293B] dark:text-foreground">
-                                Admin SKPD
+                                {auth.role?.name ?? 'Admin SKPD'}
                             </p>
                             <p className="truncate text-[10px] font-medium text-slate-500 uppercase dark:text-muted-foreground">
                                 DINAS KETAHANAN PANGAN...

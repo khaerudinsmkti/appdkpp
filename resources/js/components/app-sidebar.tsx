@@ -1,16 +1,21 @@
 import { type InertiaLinkProps, Link, usePage } from '@inertiajs/react';
 import {
+    Activity,
+    BookOpen,
     ChevronDown,
     ChevronRight,
+    KeyRound,
     Layers,
     type LucideIcon,
     Palette,
     PanelLeftClose,
     PanelLeftOpen,
     PieChart,
+    Pill,
     Search,
     Settings,
     ShieldCheck,
+    Stethoscope,
     UserCog,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -39,6 +44,7 @@ type SidebarMenuLink = {
     href?: NonNullable<InertiaLinkProps['href']>;
     icon: LucideIcon;
     chipClass: string;
+    permission?: string;
     children?: SidebarSubItem[];
 };
 
@@ -54,6 +60,37 @@ const navigationItems: SidebarMenuLink[] = [
         href: spatialMapsIndex(),
         icon: Layers,
         chipClass: 'bg-emerald-400/20 text-emerald-300',
+        permission: 'spatial_maps.view',
+    },
+    {
+        title: 'Kelola Keswan',
+        icon: Stethoscope,
+        chipClass: 'bg-amber-400/20 text-amber-300',
+        permission: 'keswan.view',
+        children: [
+            {
+                title: 'Data Penyakit',
+                href: '/admin/keswan/penyakit',
+                icon: Activity,
+            },
+            {
+                title: 'Master Obat',
+                href: '/admin/keswan/obat',
+                icon: Pill,
+            },
+            {
+                title: 'Artikel Edukasi',
+                href: '/admin/keswan/artikel',
+                icon: BookOpen,
+            },
+        ],
+    },
+    {
+        title: 'Matriks Hak Akses',
+        href: '/admin/hak-akses',
+        icon: KeyRound,
+        chipClass: 'bg-rose-400/20 text-rose-300',
+        permission: 'access_matrix.view',
     },
     {
         title: 'Pengaturan',
@@ -80,13 +117,22 @@ const navigationItems: SidebarMenuLink[] = [
 ];
 
 export function AppSidebar() {
-    const { name } = usePage().props;
+    const { name, auth } = usePage().props;
     const { state, isMobile, toggleSidebar, setOpenMobile } = useSidebar();
     const { isCurrentOrParentUrl } = useCurrentUrl();
     const [searchQuery, setSearchQuery] = useState('');
     const searchInputRef = useRef<HTMLInputElement>(null);
 
+    const permissions = auth?.permissions ?? [];
+    const hasPermission = (perm?: string) =>
+        !perm || permissions.length === 0 || permissions.includes(perm);
+
     const isCollapsed = !isMobile && state === 'collapsed';
+
+    const hasActiveKeswan =
+        isCurrentOrParentUrl('/admin/keswan/penyakit') ||
+        isCurrentOrParentUrl('/admin/keswan/obat') ||
+        isCurrentOrParentUrl('/admin/keswan/artikel');
 
     const hasActiveSettings =
         isCurrentOrParentUrl(editProfile()) ||
@@ -94,8 +140,15 @@ export function AppSidebar() {
         isCurrentOrParentUrl(editAppearance());
 
     const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({
+        'Kelola Keswan': hasActiveKeswan,
         Pengaturan: hasActiveSettings,
     });
+
+    useEffect(() => {
+        if (hasActiveKeswan) {
+            setOpenGroups((prev) => ({ ...prev, 'Kelola Keswan': true }));
+        }
+    }, [hasActiveKeswan]);
 
     useEffect(() => {
         if (hasActiveSettings) {
@@ -124,10 +177,13 @@ export function AppSidebar() {
     }, [isCollapsed, toggleSidebar]);
 
     const filteredItems = useMemo(() => {
+        const permittedItems = navigationItems.filter((item) =>
+            hasPermission(item.permission),
+        );
         const q = searchQuery.trim().toLowerCase();
-        if (!q) return navigationItems;
+        if (!q) return permittedItems;
 
-        return navigationItems
+        return permittedItems
             .map((item) => {
                 if (item.children) {
                     const parentMatches = item.title.toLowerCase().includes(q);
@@ -144,7 +200,7 @@ export function AppSidebar() {
                 return item.title.toLowerCase().includes(q) ? item : null;
             })
             .filter((item): item is SidebarMenuLink => item !== null);
-    }, [searchQuery]);
+    }, [searchQuery, permissions]);
 
     const toggleGroup = (title: string) => {
         if (isCollapsed) {

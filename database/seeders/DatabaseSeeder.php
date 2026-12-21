@@ -22,6 +22,10 @@ class DatabaseSeeder extends Seeder
             'email' => 'test@example.com',
         ]);
 
-        $this->call(SpatialMapSeeder::class);
+        $this->call([
+            AccessMatrixSeeder::class,
+            SpatialMapSeeder::class,
+            KeswanSeeder::class,
+        ]);
     }
 }
