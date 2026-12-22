@@ -105,6 +105,9 @@ interface DiagnosisResponse {
         name: string;
         category: string;
     }>;
+    symptom_medicines?: Array<
+        MedicineResult & { symptom_name?: string }
+    >;
     results: DiseaseMatchResult[];
     checked_at: string;
 }
@@ -1367,6 +1370,57 @@ export default function CekKeswan({
                                         )}
                                     </div>
                                 )}
+
+                                {diagnosisResult.symptom_medicines &&
+                                    diagnosisResult.symptom_medicines.length >
+                                        0 && (
+                                        <div className="rounded-2xl border border-cyan-200 bg-cyan-50/50 p-4 dark:border-cyan-500/30 dark:bg-cyan-950/20">
+                                            <div className="mb-2.5 flex items-center gap-1.5 text-xs font-bold text-[#0E8A9E]">
+                                                <Pill className="size-4" />
+                                                Saran Obat Terkait Gejala &amp;
+                                                Ciri Kotoran
+                                            </div>
+                                            <div className="grid gap-2 sm:grid-cols-2">
+                                                {diagnosisResult.symptom_medicines.map(
+                                                    (med) => (
+                                                        <div
+                                                            key={med.id}
+                                                            className="rounded-xl border border-cyan-200/80 bg-white p-3 dark:border-border dark:bg-card"
+                                                        >
+                                                            <div className="flex flex-wrap items-center justify-between gap-1.5">
+                                                                <p className="text-xs font-bold text-[#0F172A] dark:text-foreground">
+                                                                    {med.name}
+                                                                </p>
+                                                                {med.requires_vet_prescription ? (
+                                                                    <Badge
+                                                                        variant="destructive"
+                                                                        className="text-[9px]"
+                                                                    >
+                                                                        Resep
+                                                                        Dokter
+                                                                        Hewan
+                                                                    </Badge>
+                                                                ) : (
+                                                                    <Badge
+                                                                        variant="info"
+                                                                        className="text-[9px] capitalize"
+                                                                    >
+                                                                        {
+                                                                            med.category
+                                                                        }
+                                                                    </Badge>
+                                                                )}
+                                                            </div>
+                                                            <p className="mt-1 text-[11px] leading-snug text-slate-600 dark:text-muted-foreground">
+                                                                {med.note ||
+                                                                    med.dosage_note}
+                                                            </p>
+                                                        </div>
+                                                    ),
+                                                )}
+                                            </div>
+                                        </div>
+                                    )}
 
                                 {/* Mandatory Official Veterinary Disclaimer */}
                                 <div

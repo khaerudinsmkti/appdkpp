@@ -4,12 +4,14 @@ import {
     BookOpen,
     ChevronDown,
     ChevronRight,
+    ClipboardList,
     KeyRound,
     Layers,
     type LucideIcon,
     Palette,
     PanelLeftClose,
     PanelLeftOpen,
+    PawPrint,
     PieChart,
     Pill,
     Search,
@@ -69,6 +71,16 @@ const navigationItems: SidebarMenuLink[] = [
         permission: 'keswan.view',
         children: [
             {
+                title: 'Jenis Hewan',
+                href: '/admin/keswan/jenis-hewan',
+                icon: PawPrint,
+            },
+            {
+                title: 'Gejala & Ciri Kotoran',
+                href: '/admin/keswan/gejala',
+                icon: ClipboardList,
+            },
+            {
                 title: 'Data Penyakit',
                 href: '/admin/keswan/penyakit',
                 icon: Activity,
@@ -125,11 +137,13 @@ export function AppSidebar() {
 
     const permissions = auth?.permissions ?? [];
     const hasPermission = (perm?: string) =>
-        !perm || permissions.length === 0 || permissions.includes(perm);
+        !perm || permissions.includes(perm);
 
     const isCollapsed = !isMobile && state === 'collapsed';
 
     const hasActiveKeswan =
+        isCurrentOrParentUrl('/admin/keswan/jenis-hewan') ||
+        isCurrentOrParentUrl('/admin/keswan/gejala') ||
         isCurrentOrParentUrl('/admin/keswan/penyakit') ||
         isCurrentOrParentUrl('/admin/keswan/obat') ||
         isCurrentOrParentUrl('/admin/keswan/artikel');

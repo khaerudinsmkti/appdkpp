@@ -181,6 +181,7 @@ PROMPT;
 
         $selectedSymptoms = Symptom::query()
             ->whereIn('id', $selectedIds)
+            ->with(['medicines' => fn ($q) => $q->where('is_active', true)])
             ->get(['id', 'code', 'name', 'category']);
 
         $diseases = Disease::query()
@@ -276,13 +277,36 @@ PROMPT;
             'kecamatan' => $kecamatan,
         ]);
 
+        $symptomMedicines = $selectedSymptoms
+            ->flatMap(fn (Symptom $symptom) => $symptom->medicines->map(fn ($med) => [
+                'id' => $med->id,
+                'name' => $med->name,
+                'active_ingredient' => $med->active_ingredient,
+                'category' => $med->category,
+                'dosage_note' => $med->dosage_note,
+                'requires_vet_prescription' => $med->requires_vet_prescription,
+                'note' => $med->pivot->note ?? "Disarankan untuk gejala: {$symptom->name}",
+                'priority' => (int) ($med->pivot->priority ?? 1),
+                'symptom_name' => $symptom->name,
+            ]))
+            ->unique('id')
+            ->sortBy('priority')
+            ->values()
+            ->all();
+
         return [
             'animal' => [
                 'id' => $animalType->id,
                 'name' => $animalType->name,
                 'category' => $animalType->category,
             ],
-            'selected_symptoms' => $selectedSymptoms->toArray(),
+            'selected_symptoms' => $selectedSymptoms->map(fn (Symptom $s) => [
+                'id' => $s->id,
+                'code' => $s->code,
+                'name' => $s->name,
+                'category' => $s->category,
+            ])->values()->all(),
+            'symptom_medicines' => $symptomMedicines,
             'results' => $scored->all(),
             'checked_at' => now()->timezone('Asia/Jakarta')->format('d M Y, H.i').' WIB',
         ];

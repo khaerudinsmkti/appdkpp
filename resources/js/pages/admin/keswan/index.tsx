@@ -3,6 +3,7 @@ import {
     Activity,
     BookOpen,
     ImageIcon,
+    PawPrint,
     Pencil,
     Pill,
     Plus,
@@ -37,14 +38,33 @@ import { Spinner } from '@/components/ui/spinner';
 
 interface AnimalType {
     id: number;
+    slug: string;
     name: string;
+    category: string;
+    description: string | null;
+    icon: string;
+    is_active: boolean;
+    sort_order: number;
+    diseases_count?: number;
 }
 
 interface Symptom {
     id: number;
     code: string;
     name: string;
-    category: string;
+    category: 'fisik' | 'kotoran' | 'perilaku' | 'nafsu_makan' | string;
+    description?: string;
+    visual_color?: string;
+    visual_hint?: string;
+    is_active?: boolean;
+    diseases_count?: number;
+    medicine_ids?: number[];
+    medicines?: Array<{
+        id: number;
+        name: string;
+        category: string;
+        requires_vet_prescription: boolean;
+    }>;
 }
 
 interface Medicine {
@@ -84,13 +104,19 @@ interface Article {
 }
 
 interface AdminKeswanProps {
-    activeSection: 'diseases' | 'medicines' | 'articles';
+    activeSection:
+        | 'animal-types'
+        | 'symptoms'
+        | 'diseases'
+        | 'medicines'
+        | 'articles';
     animalTypes: AnimalType[];
     symptoms: Symptom[];
     medicines: Medicine[];
     diseases: Disease[];
     articles: Article[];
     stats: {
+        totalAnimalTypes?: number;
         totalDiseases: number;
         totalMedicines: number;
         totalSymptoms: number;
@@ -100,9 +126,18 @@ interface AdminKeswanProps {
 }
 
 const SECTION_META: Record<
-    'diseases' | 'medicines' | 'articles',
+    'animal-types' | 'symptoms' | 'diseases' | 'medicines' | 'articles',
     { title: string; subtitle: string }
 > = {
+    'animal-types': {
+        title: 'Kelola Keswan — Master Jenis Hewan',
+        subtitle: 'Kelola daftar jenis hewan ternak, unggas, dan hewan kesayangan',
+    },
+    symptoms: {
+        title: 'Kelola Keswan — Gejala, Ciri Kotoran & Saran Obat',
+        subtitle:
+            'Kelola gejala klinis, ciri visual kotoran hewan, dan saran obat terkait',
+    },
     diseases: {
         title: 'Kelola Keswan — Data Penyakit Hewan',
         subtitle: 'Basis data penyakit hewan beserta bobot gejala & saran obat',
@@ -129,6 +164,29 @@ export default function AdminKeswanIndex({
     const meta = SECTION_META[activeSection] ?? SECTION_META.diseases;
 
     // ==================== CREATE FORMS ====================
+    const animalTypeForm = useForm({
+        name: '',
+        category: 'ternak',
+        description: '',
+        icon: 'paw-print',
+        sort_order: String((animalTypes.length || 0) + 1),
+        is_active: true,
+    });
+
+    const [symptomCategoryFilter, setSymptomCategoryFilter] =
+        useState<string>('ALL');
+
+    const symptomForm = useForm({
+        name: '',
+        code: '',
+        category: 'kotoran',
+        description: '',
+        visual_color: '#D97706',
+        visual_hint: '',
+        is_active: true,
+        medicine_ids: [] as number[],
+    });
+
     const diseaseForm = useForm({
         animal_type_id: String(animalTypes[0]?.id ?? ''),
         name: '',
@@ -170,6 +228,29 @@ export default function AdminKeswanIndex({
     });
 
     // ==================== EDIT DIALOG STATES ====================
+    const [editingAnimalType, setEditingAnimalType] =
+        useState<AnimalType | null>(null);
+    const editAnimalTypeForm = useForm({
+        name: '',
+        category: 'ternak',
+        description: '',
+        icon: 'paw-print',
+        sort_order: '1',
+        is_active: true,
+    });
+
+    const [editingSymptom, setEditingSymptom] = useState<Symptom | null>(null);
+    const editSymptomForm = useForm({
+        name: '',
+        code: '',
+        category: 'kotoran',
+        description: '',
+        visual_color: '#D97706',
+        visual_hint: '',
+        is_active: true,
+        medicine_ids: [] as number[],
+    });
+
     const [editingDisease, setEditingDisease] = useState<Disease | null>(null);
     const editDiseaseForm = useForm({
         animal_type_id: '',
@@ -232,6 +313,85 @@ export default function AdminKeswanIndex({
     };
 
     // ==================== HANDLERS ====================
+    const submitAnimalType = (e: FormEvent) => {
+        e.preventDefault();
+        animalTypeForm.post('/admin/keswan/animal-types', {
+            preserveScroll: true,
+            onSuccess: () => animalTypeForm.reset(),
+        });
+    };
+
+    const openEditAnimalType = (a: AnimalType) => {
+        setEditingAnimalType(a);
+        editAnimalTypeForm.setData({
+            name: a.name,
+            category: a.category || 'ternak',
+            description: a.description ?? '',
+            icon: a.icon || 'paw-print',
+            sort_order: String(a.sort_order ?? 0),
+            is_active: a.is_active,
+        });
+        editAnimalTypeForm.clearErrors();
+    };
+
+    const submitEditAnimalType = (e: FormEvent) => {
+        e.preventDefault();
+        if (!editingAnimalType) return;
+        editAnimalTypeForm.patch(
+            `/admin/keswan/animal-types/${editingAnimalType.id}`,
+            {
+                preserveScroll: true,
+                onSuccess: () => setEditingAnimalType(null),
+            },
+        );
+    };
+
+    const toggleSymptomMedicine = (
+        formObj: typeof symptomForm | typeof editSymptomForm,
+        id: number,
+    ) => {
+        const current = formObj.data.medicine_ids;
+        const next = current.includes(id)
+            ? current.filter((x) => x !== id)
+            : [...current, id];
+        formObj.setData({
+            ...formObj.data,
+            medicine_ids: next,
+        });
+    };
+
+    const submitSymptom = (e: FormEvent) => {
+        e.preventDefault();
+        symptomForm.post('/admin/keswan/symptoms', {
+            preserveScroll: true,
+            onSuccess: () => symptomForm.reset(),
+        });
+    };
+
+    const openEditSymptom = (s: Symptom) => {
+        setEditingSymptom(s);
+        editSymptomForm.setData({
+            name: s.name,
+            code: s.code,
+            category: s.category || 'fisik',
+            description: s.description ?? '',
+            visual_color: s.visual_color || '#D97706',
+            visual_hint: s.visual_hint ?? '',
+            is_active: s.is_active ?? true,
+            medicine_ids: s.medicine_ids ?? [],
+        });
+        editSymptomForm.clearErrors();
+    };
+
+    const submitEditSymptom = (e: FormEvent) => {
+        e.preventDefault();
+        if (!editingSymptom) return;
+        editSymptomForm.patch(`/admin/keswan/symptoms/${editingSymptom.id}`, {
+            preserveScroll: true,
+            onSuccess: () => setEditingSymptom(null),
+        });
+    };
+
     const submitDisease = (e: FormEvent) => {
         e.preventDefault();
         diseaseForm.post('/admin/keswan/diseases', {
@@ -350,7 +510,21 @@ export default function AdminKeswanIndex({
                         badge={`${stats.totalChecks} Skrining Masyarakat`}
                     />
 
-                    <div className="grid grid-cols-2 gap-3 px-4 py-3 lg:grid-cols-4">
+                    <div className="grid grid-cols-2 gap-3 px-4 py-3 sm:grid-cols-3 lg:grid-cols-5">
+                        <div className="flex items-center gap-3 rounded-xl border border-indigo-200/70 bg-gradient-to-br from-[#EEF2FF] via-[#F5F7FF] to-white px-3 py-2.5 dark:border-indigo-500/25 dark:from-indigo-950/40 dark:to-slate-900/50">
+                            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-indigo-500/15 text-indigo-600 dark:text-indigo-400">
+                                <PawPrint className="size-4" />
+                            </span>
+                            <div className="min-w-0">
+                                <p className="text-base leading-tight font-extrabold text-[#0F172A] dark:text-white">
+                                    {stats.totalAnimalTypes ?? animalTypes.length}
+                                </p>
+                                <p className="truncate text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                                    Jenis Hewan
+                                </p>
+                            </div>
+                        </div>
+
                         <div className="flex items-center gap-3 rounded-xl border border-blue-200/70 bg-gradient-to-br from-[#EAF4FF] via-[#F3F8FF] to-white px-3 py-2.5 dark:border-blue-500/25 dark:from-blue-950/40 dark:to-slate-900/50">
                             <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/12 text-primary">
                                 <Stethoscope className="size-4" />
@@ -419,6 +593,636 @@ export default function AdminKeswanIndex({
                             </h2>
                         </div>
                     </div>
+
+                    {/* ==================== SECTION: JENIS HEWAN ==================== */}
+                    {activeSection === 'animal-types' && (
+                        <div className="space-y-6 p-5">
+                            <form
+                                onSubmit={submitAnimalType}
+                                className="space-y-4 rounded-2xl border border-slate-200 bg-slate-50/60 p-4 dark:border-border dark:bg-secondary/30"
+                            >
+                                <h3 className="text-sm font-bold text-[#0F172A] dark:text-foreground">
+                                    Tambah Jenis Hewan Baru
+                                </h3>
+                                <div className="grid gap-3 sm:grid-cols-3">
+                                    <div className="grid gap-1">
+                                        <Label className="text-xs">
+                                            Nama Jenis Hewan
+                                        </Label>
+                                        <Input
+                                            value={animalTypeForm.data.name}
+                                            onChange={(e) =>
+                                                animalTypeForm.setData(
+                                                    'name',
+                                                    e.target.value,
+                                                )
+                                            }
+                                            placeholder="Contoh: Kelinci & Marmut"
+                                            required
+                                        />
+                                        <InputError
+                                            message={animalTypeForm.errors.name}
+                                        />
+                                    </div>
+                                    <div className="grid gap-1">
+                                        <Label className="text-xs">
+                                            Kategori
+                                        </Label>
+                                        <Select
+                                            value={animalTypeForm.data.category}
+                                            onValueChange={(v) =>
+                                                animalTypeForm.setData(
+                                                    'category',
+                                                    v,
+                                                )
+                                            }
+                                        >
+                                            <SelectTrigger className="h-10 rounded-xl bg-white">
+                                                <SelectValue />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                <SelectItem value="ternak">
+                                                    Ternak (Ruminansia)
+                                                </SelectItem>
+                                                <SelectItem value="unggas">
+                                                    Unggas
+                                                </SelectItem>
+                                                <SelectItem value="kesayangan">
+                                                    Hewan Kesayangan
+                                                </SelectItem>
+                                            </SelectContent>
+                                        </Select>
+                                        <InputError
+                                            message={
+                                                animalTypeForm.errors.category
+                                            }
+                                        />
+                                    </div>
+                                    <div className="grid gap-1">
+                                        <Label className="text-xs">
+                                            Urutan Tampil
+                                        </Label>
+                                        <Input
+                                            type="number"
+                                            min={0}
+                                            value={
+                                                animalTypeForm.data.sort_order
+                                            }
+                                            onChange={(e) =>
+                                                animalTypeForm.setData(
+                                                    'sort_order',
+                                                    e.target.value,
+                                                )
+                                            }
+                                        />
+                                    </div>
+                                </div>
+
+                                <div className="grid gap-3 sm:grid-cols-3">
+                                    <div className="grid gap-1">
+                                        <Label className="text-xs">Ikon</Label>
+                                        <Select
+                                            value={animalTypeForm.data.icon}
+                                            onValueChange={(v) =>
+                                                animalTypeForm.setData(
+                                                    'icon',
+                                                    v,
+                                                )
+                                            }
+                                        >
+                                            <SelectTrigger className="h-10 rounded-xl bg-white">
+                                                <SelectValue />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                <SelectItem value="beef">
+                                                    Ternak Besar (beef)
+                                                </SelectItem>
+                                                <SelectItem value="shield">
+                                                    Kambing / Domba (shield)
+                                                </SelectItem>
+                                                <SelectItem value="bird">
+                                                    Unggas (bird)
+                                                </SelectItem>
+                                                <SelectItem value="cat">
+                                                    Kucing / Anjing (cat)
+                                                </SelectItem>
+                                                <SelectItem value="paw-print">
+                                                    Umum (paw-print)
+                                                </SelectItem>
+                                            </SelectContent>
+                                        </Select>
+                                    </div>
+                                    <div className="grid gap-1 sm:col-span-2">
+                                        <Label className="text-xs">
+                                            Deskripsi Singkat
+                                        </Label>
+                                        <Input
+                                            value={
+                                                animalTypeForm.data.description
+                                            }
+                                            onChange={(e) =>
+                                                animalTypeForm.setData(
+                                                    'description',
+                                                    e.target.value,
+                                                )
+                                            }
+                                            placeholder="Contoh: Ternak ruminansia kecil (kambing lokal, etawa, domba)"
+                                        />
+                                    </div>
+                                </div>
+
+                                <label className="flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-300">
+                                    <Checkbox
+                                        checked={animalTypeForm.data.is_active}
+                                        onCheckedChange={(c) =>
+                                            animalTypeForm.setData(
+                                                'is_active',
+                                                Boolean(c),
+                                            )
+                                        }
+                                    />
+                                    Tampilkan di halaman publik Cek Keswan
+                                </label>
+
+                                <Button
+                                    type="submit"
+                                    disabled={animalTypeForm.processing}
+                                    className="gap-1.5"
+                                >
+                                    {animalTypeForm.processing ? (
+                                        <Spinner className="size-3.5" />
+                                    ) : (
+                                        <Plus className="size-3.5" />
+                                    )}
+                                    Simpan Jenis Hewan
+                                </Button>
+                            </form>
+
+                            <div className="space-y-3">
+                                {animalTypes.map((a) => (
+                                    <div
+                                        key={a.id}
+                                        className="flex flex-col justify-between gap-3 rounded-xl border border-slate-200 p-4 sm:flex-row sm:items-center dark:border-border"
+                                    >
+                                        <div className="space-y-1">
+                                            <div className="flex flex-wrap items-center gap-2">
+                                                <h4 className="font-bold text-[#0F172A] dark:text-foreground">
+                                                    {a.name}
+                                                </h4>
+                                                <Badge
+                                                    variant="secondary"
+                                                    className="text-[10px] uppercase"
+                                                >
+                                                    {a.category}
+                                                </Badge>
+                                                <Badge
+                                                    variant={
+                                                        a.is_active
+                                                            ? 'success'
+                                                            : 'outline'
+                                                    }
+                                                    className="text-[10px]"
+                                                >
+                                                    {a.is_active
+                                                        ? 'Aktif'
+                                                        : 'Nonaktif'}
+                                                </Badge>
+                                                <Badge
+                                                    variant="info"
+                                                    className="text-[10px]"
+                                                >
+                                                    {a.diseases_count ?? 0}{' '}
+                                                    Penyakit
+                                                </Badge>
+                                            </div>
+                                            {a.description && (
+                                                <p className="text-xs text-slate-600 dark:text-muted-foreground">
+                                                    {a.description}
+                                                </p>
+                                            )}
+                                            <p className="font-mono text-[11px] text-slate-500">
+                                                Slug: {a.slug} • Urutan:{' '}
+                                                {a.sort_order} • Ikon: {a.icon}
+                                            </p>
+                                        </div>
+                                        <div className="flex shrink-0 items-center gap-2">
+                                            <Button
+                                                variant="outline"
+                                                size="sm"
+                                                className="gap-1.5"
+                                                onClick={() =>
+                                                    openEditAnimalType(a)
+                                                }
+                                            >
+                                                <Pencil className="size-3.5" />
+                                                Edit
+                                            </Button>
+                                            <Button
+                                                variant="outline"
+                                                size="sm"
+                                                className="gap-1.5 border-rose-200 text-rose-600 hover:bg-rose-50"
+                                                onClick={() =>
+                                                    router.delete(
+                                                        `/admin/keswan/animal-types/${a.id}`,
+                                                        {
+                                                            preserveScroll: true,
+                                                        },
+                                                    )
+                                                }
+                                            >
+                                                <Trash2 className="size-3.5" />
+                                                Hapus
+                                            </Button>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+
+                    {/* ==================== SECTION: GEJALA & CIRI KOTORAN ==================== */}
+                    {activeSection === 'symptoms' && (
+                        <div className="space-y-6 p-5">
+                            <form
+                                onSubmit={submitSymptom}
+                                className="space-y-4 rounded-2xl border border-slate-200 bg-slate-50/60 p-4 dark:border-border dark:bg-secondary/30"
+                            >
+                                <h3 className="text-sm font-bold text-[#0F172A] dark:text-foreground">
+                                    Tambah Gejala atau Ciri Kotoran Hewan
+                                </h3>
+                                <div className="grid gap-3 sm:grid-cols-3">
+                                    <div className="grid gap-1 sm:col-span-2">
+                                        <Label className="text-xs">
+                                            Nama Gejala / Ciri Kotoran
+                                        </Label>
+                                        <Input
+                                            value={symptomForm.data.name}
+                                            onChange={(e) =>
+                                                symptomForm.setData(
+                                                    'name',
+                                                    e.target.value,
+                                                )
+                                            }
+                                            placeholder="Contoh: Kotoran Cair Berwarna Hijau Kehitaman"
+                                            required
+                                        />
+                                        <InputError
+                                            message={symptomForm.errors.name}
+                                        />
+                                    </div>
+                                    <div className="grid gap-1">
+                                        <Label className="text-xs">
+                                            Kategori
+                                        </Label>
+                                        <Select
+                                            value={symptomForm.data.category}
+                                            onValueChange={(v) =>
+                                                symptomForm.setData(
+                                                    'category',
+                                                    v,
+                                                )
+                                            }
+                                        >
+                                            <SelectTrigger className="h-10 rounded-xl bg-white">
+                                                <SelectValue />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                <SelectItem value="kotoran">
+                                                    Ciri Kotoran (Visual Picker)
+                                                </SelectItem>
+                                                <SelectItem value="fisik">
+                                                    Gejala Fisik
+                                                </SelectItem>
+                                                <SelectItem value="perilaku">
+                                                    Perilaku
+                                                </SelectItem>
+                                                <SelectItem value="nafsu_makan">
+                                                    Nafsu Makan
+                                                </SelectItem>
+                                            </SelectContent>
+                                        </Select>
+                                        <InputError
+                                            message={
+                                                symptomForm.errors.category
+                                            }
+                                        />
+                                    </div>
+                                </div>
+
+                                <div className="grid gap-3 sm:grid-cols-3">
+                                    <div className="grid gap-1">
+                                        <Label className="text-xs">
+                                            Kode Unik (Opsional)
+                                        </Label>
+                                        <Input
+                                            value={symptomForm.data.code}
+                                            onChange={(e) =>
+                                                symptomForm.setData(
+                                                    'code',
+                                                    e.target.value,
+                                                )
+                                            }
+                                            placeholder="Otomatis dari nama"
+                                            className="font-mono text-xs"
+                                        />
+                                    </div>
+                                    <div className="grid gap-1 sm:col-span-2">
+                                        <Label className="text-xs">
+                                            Deskripsi Singkat
+                                        </Label>
+                                        <Input
+                                            value={symptomForm.data.description}
+                                            onChange={(e) =>
+                                                symptomForm.setData(
+                                                    'description',
+                                                    e.target.value,
+                                                )
+                                            }
+                                            placeholder="Penjelasan singkat kondisi gejala atau kotoran"
+                                        />
+                                    </div>
+                                </div>
+
+                                {symptomForm.data.category === 'kotoran' && (
+                                    <div className="grid gap-3 rounded-xl border border-amber-200/80 bg-amber-50/50 p-3 sm:grid-cols-3 dark:border-amber-500/25 dark:bg-amber-950/20">
+                                        <div className="grid gap-1">
+                                            <Label className="text-xs">
+                                                Warna Visual Kotoran
+                                            </Label>
+                                            <div className="flex items-center gap-2">
+                                                <input
+                                                    type="color"
+                                                    value={
+                                                        symptomForm.data
+                                                            .visual_color ||
+                                                        '#D97706'
+                                                    }
+                                                    onChange={(e) =>
+                                                        symptomForm.setData(
+                                                            'visual_color',
+                                                            e.target.value,
+                                                        )
+                                                    }
+                                                    className="h-10 w-12 cursor-pointer rounded-lg border border-slate-200 bg-white p-1"
+                                                />
+                                                <Input
+                                                    value={
+                                                        symptomForm.data
+                                                            .visual_color
+                                                    }
+                                                    onChange={(e) =>
+                                                        symptomForm.setData(
+                                                            'visual_color',
+                                                            e.target.value,
+                                                        )
+                                                    }
+                                                    placeholder="#D97706"
+                                                    className="font-mono text-xs"
+                                                />
+                                            </div>
+                                        </div>
+                                        <div className="grid gap-1 sm:col-span-2">
+                                            <Label className="text-xs">
+                                                Petunjuk Visual Kotoran (Visual
+                                                Picker)
+                                            </Label>
+                                            <Input
+                                                value={
+                                                    symptomForm.data.visual_hint
+                                                }
+                                                onChange={(e) =>
+                                                    symptomForm.setData(
+                                                        'visual_hint',
+                                                        e.target.value,
+                                                    )
+                                                }
+                                                placeholder="Contoh: Encer / cair kekuningan hingga cokelat muda, bau tajam"
+                                            />
+                                        </div>
+                                    </div>
+                                )}
+
+                                <div>
+                                    <Label className="mb-2 block text-xs font-semibold">
+                                        Saran Obat Terkait (Opsional — muncul
+                                        sebagai rekomendasi langsung)
+                                    </Label>
+                                    <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                                        {medicines.map((m) => (
+                                            <label
+                                                key={m.id}
+                                                className="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-white p-2 text-xs hover:bg-slate-50 dark:border-border dark:bg-card"
+                                            >
+                                                <Checkbox
+                                                    checked={symptomForm.data.medicine_ids.includes(
+                                                        m.id,
+                                                    )}
+                                                    onCheckedChange={() =>
+                                                        toggleSymptomMedicine(
+                                                            symptomForm,
+                                                            m.id,
+                                                        )
+                                                    }
+                                                />
+                                                <span className="truncate font-medium">
+                                                    {m.name}
+                                                </span>
+                                            </label>
+                                        ))}
+                                    </div>
+                                </div>
+
+                                <label className="flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-300">
+                                    <Checkbox
+                                        checked={symptomForm.data.is_active}
+                                        onCheckedChange={(c) =>
+                                            symptomForm.setData(
+                                                'is_active',
+                                                Boolean(c),
+                                            )
+                                        }
+                                    />
+                                    Aktifkan di halaman publik Cek Keswan
+                                </label>
+
+                                <Button
+                                    type="submit"
+                                    disabled={symptomForm.processing}
+                                    className="gap-1.5"
+                                >
+                                    {symptomForm.processing ? (
+                                        <Spinner className="size-3.5" />
+                                    ) : (
+                                        <Plus className="size-3.5" />
+                                    )}
+                                    Simpan Gejala &amp; Saran Obat
+                                </Button>
+                            </form>
+
+                            {/* Filter Kategori Gejala */}
+                            <div className="flex flex-wrap items-center gap-1.5">
+                                {[
+                                    { key: 'ALL', label: 'Semua' },
+                                    { key: 'kotoran', label: 'Ciri Kotoran' },
+                                    { key: 'fisik', label: 'Gejala Fisik' },
+                                    { key: 'perilaku', label: 'Perilaku' },
+                                    { key: 'nafsu_makan', label: 'Nafsu Makan' },
+                                ].map((tab) => (
+                                    <button
+                                        key={tab.key}
+                                        type="button"
+                                        onClick={() =>
+                                            setSymptomCategoryFilter(tab.key)
+                                        }
+                                        className={`cursor-pointer rounded-full border px-3 py-1 text-xs font-semibold transition ${
+                                            symptomCategoryFilter === tab.key
+                                                ? 'border-blue-200 bg-[#EAF4FF] text-primary dark:border-primary/40 dark:bg-primary/20'
+                                                : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-border dark:bg-card dark:text-muted-foreground'
+                                        }`}
+                                    >
+                                        {tab.label}
+                                    </button>
+                                ))}
+                            </div>
+
+                            <div className="space-y-3">
+                                {symptoms
+                                    .filter(
+                                        (s) =>
+                                            symptomCategoryFilter === 'ALL' ||
+                                            s.category ===
+                                                symptomCategoryFilter,
+                                    )
+                                    .map((s) => (
+                                        <div
+                                            key={s.id}
+                                            className="flex flex-col justify-between gap-3 rounded-xl border border-slate-200 p-4 sm:flex-row sm:items-center dark:border-border"
+                                        >
+                                            <div className="space-y-1.5">
+                                                <div className="flex flex-wrap items-center gap-2">
+                                                    {s.visual_color && (
+                                                        <span
+                                                            className="size-4 shrink-0 rounded-full border border-slate-300 shadow-xs"
+                                                            style={{
+                                                                backgroundColor:
+                                                                    s.visual_color,
+                                                            }}
+                                                            title={`Warna visual: ${s.visual_color}`}
+                                                        />
+                                                    )}
+                                                    <h4 className="font-bold text-[#0F172A] dark:text-foreground">
+                                                        {s.name}
+                                                    </h4>
+                                                    <Badge
+                                                        variant="secondary"
+                                                        className="text-[10px] uppercase"
+                                                    >
+                                                        {s.category ===
+                                                        'kotoran'
+                                                            ? 'Ciri Kotoran'
+                                                            : s.category ===
+                                                                'nafsu_makan'
+                                                              ? 'Nafsu Makan'
+                                                              : s.category}
+                                                    </Badge>
+                                                    <Badge
+                                                        variant={
+                                                            s.is_active !==
+                                                            false
+                                                                ? 'success'
+                                                                : 'outline'
+                                                        }
+                                                        className="text-[10px]"
+                                                    >
+                                                        {s.is_active !== false
+                                                            ? 'Aktif'
+                                                            : 'Nonaktif'}
+                                                    </Badge>
+                                                    <Badge
+                                                        variant="info"
+                                                        className="text-[10px]"
+                                                    >
+                                                        {s.diseases_count ?? 0}{' '}
+                                                        Penyakit
+                                                    </Badge>
+                                                </div>
+                                                {s.visual_hint && (
+                                                    <p className="text-xs font-medium text-amber-800 dark:text-amber-300">
+                                                        Petunjuk Visual:{' '}
+                                                        {s.visual_hint}
+                                                    </p>
+                                                )}
+                                                {s.description && (
+                                                    <p className="text-xs text-slate-600 dark:text-muted-foreground">
+                                                        {s.description}
+                                                    </p>
+                                                )}
+                                                <div className="flex flex-wrap items-center gap-1.5">
+                                                    <span className="font-mono text-[11px] text-slate-500">
+                                                        Kode: {s.code}
+                                                    </span>
+                                                    {(s.medicines?.length ??
+                                                        0) > 0 && (
+                                                        <>
+                                                            <span className="text-slate-300">
+                                                                •
+                                                            </span>
+                                                            <span className="text-[11px] font-semibold text-[#0E8A9E]">
+                                                                Saran Obat:
+                                                            </span>
+                                                            {s.medicines?.map(
+                                                                (med) => (
+                                                                    <Badge
+                                                                        key={
+                                                                            med.id
+                                                                        }
+                                                                        variant="outline"
+                                                                        className="border-cyan-200 bg-cyan-50/70 text-[10px] text-[#0E8A9E] dark:border-cyan-500/30 dark:bg-cyan-950/30"
+                                                                    >
+                                                                        {
+                                                                            med.name
+                                                                        }
+                                                                    </Badge>
+                                                                ),
+                                                            )}
+                                                        </>
+                                                    )}
+                                                </div>
+                                            </div>
+                                            <div className="flex shrink-0 items-center gap-2">
+                                                <Button
+                                                    variant="outline"
+                                                    size="sm"
+                                                    className="gap-1.5"
+                                                    onClick={() =>
+                                                        openEditSymptom(s)
+                                                    }
+                                                >
+                                                    <Pencil className="size-3.5" />
+                                                    Edit
+                                                </Button>
+                                                <Button
+                                                    variant="outline"
+                                                    size="sm"
+                                                    className="gap-1.5 border-rose-200 text-rose-600 hover:bg-rose-50"
+                                                    onClick={() =>
+                                                        router.delete(
+                                                            `/admin/keswan/symptoms/${s.id}`,
+                                                            {
+                                                                preserveScroll: true,
+                                                            },
+                                                        )
+                                                    }
+                                                >
+                                                    <Trash2 className="size-3.5" />
+                                                    Hapus
+                                                </Button>
+                                            </div>
+                                        </div>
+                                    ))}
+                            </div>
+                        </div>
+                    )}
 
                     {/* ==================== SECTION: PENYAKIT ==================== */}
                     {activeSection === 'diseases' && (
@@ -1157,6 +1961,380 @@ export default function AdminKeswanIndex({
             </div>
 
             {/* ==================== EDIT DISEASE DIALOG ==================== */}
+            {/* ==================== MODAL EDIT GEJALA & CIRI KOTORAN ==================== */}
+            <Dialog
+                open={Boolean(editingSymptom)}
+                onOpenChange={(open) => !open && setEditingSymptom(null)}
+            >
+                <DialogContent className="max-h-[88vh] max-w-2xl overflow-y-auto rounded-2xl">
+                    <DialogHeader>
+                        <DialogTitle>
+                            Edit Gejala / Ciri Kotoran &amp; Saran Obat
+                        </DialogTitle>
+                        <DialogDescription>
+                            Perbarui detail gejala, tampilan warna kotoran, dan
+                            daftar saran obat terkait.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <form onSubmit={submitEditSymptom} className="space-y-4">
+                        <div className="grid gap-3 sm:grid-cols-2">
+                            <div className="grid gap-1">
+                                <Label className="text-xs">
+                                    Nama Gejala / Ciri Kotoran
+                                </Label>
+                                <Input
+                                    value={editSymptomForm.data.name}
+                                    onChange={(e) =>
+                                        editSymptomForm.setData(
+                                            'name',
+                                            e.target.value,
+                                        )
+                                    }
+                                    required
+                                />
+                                <InputError
+                                    message={editSymptomForm.errors.name}
+                                />
+                            </div>
+                            <div className="grid gap-1">
+                                <Label className="text-xs">Kategori</Label>
+                                <Select
+                                    value={editSymptomForm.data.category}
+                                    onValueChange={(v) =>
+                                        editSymptomForm.setData('category', v)
+                                    }
+                                >
+                                    <SelectTrigger className="h-10 rounded-xl bg-white">
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="kotoran">
+                                            Ciri Kotoran (Visual Picker)
+                                        </SelectItem>
+                                        <SelectItem value="fisik">
+                                            Gejala Fisik
+                                        </SelectItem>
+                                        <SelectItem value="perilaku">
+                                            Perilaku
+                                        </SelectItem>
+                                        <SelectItem value="nafsu_makan">
+                                            Nafsu Makan
+                                        </SelectItem>
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                        </div>
+
+                        <div className="grid gap-3 sm:grid-cols-2">
+                            <div className="grid gap-1">
+                                <Label className="text-xs">Kode Unik</Label>
+                                <Input
+                                    value={editSymptomForm.data.code}
+                                    onChange={(e) =>
+                                        editSymptomForm.setData(
+                                            'code',
+                                            e.target.value,
+                                        )
+                                    }
+                                    className="font-mono text-xs"
+                                />
+                            </div>
+                            <div className="grid gap-1">
+                                <Label className="text-xs">
+                                    Deskripsi Singkat
+                                </Label>
+                                <Input
+                                    value={editSymptomForm.data.description}
+                                    onChange={(e) =>
+                                        editSymptomForm.setData(
+                                            'description',
+                                            e.target.value,
+                                        )
+                                    }
+                                />
+                            </div>
+                        </div>
+
+                        {editSymptomForm.data.category === 'kotoran' && (
+                            <div className="grid gap-3 rounded-xl border border-amber-200/80 bg-amber-50/50 p-3 sm:grid-cols-3 dark:border-amber-500/25 dark:bg-amber-950/20">
+                                <div className="grid gap-1">
+                                    <Label className="text-xs">
+                                        Warna Visual
+                                    </Label>
+                                    <div className="flex items-center gap-2">
+                                        <input
+                                            type="color"
+                                            value={
+                                                editSymptomForm.data
+                                                    .visual_color || '#D97706'
+                                            }
+                                            onChange={(e) =>
+                                                editSymptomForm.setData(
+                                                    'visual_color',
+                                                    e.target.value,
+                                                )
+                                            }
+                                            className="h-10 w-12 cursor-pointer rounded-lg border border-slate-200 bg-white p-1"
+                                        />
+                                        <Input
+                                            value={
+                                                editSymptomForm.data
+                                                    .visual_color
+                                            }
+                                            onChange={(e) =>
+                                                editSymptomForm.setData(
+                                                    'visual_color',
+                                                    e.target.value,
+                                                )
+                                            }
+                                            className="font-mono text-xs"
+                                        />
+                                    </div>
+                                </div>
+                                <div className="grid gap-1 sm:col-span-2">
+                                    <Label className="text-xs">
+                                        Petunjuk Visual Kotoran
+                                    </Label>
+                                    <Input
+                                        value={editSymptomForm.data.visual_hint}
+                                        onChange={(e) =>
+                                            editSymptomForm.setData(
+                                                'visual_hint',
+                                                e.target.value,
+                                            )
+                                        }
+                                    />
+                                </div>
+                            </div>
+                        )}
+
+                        <div>
+                            <Label className="mb-2 block text-xs font-semibold">
+                                Saran Obat Terkait
+                            </Label>
+                            <div className="grid max-h-48 gap-2 overflow-y-auto sm:grid-cols-2">
+                                {medicines.map((m) => (
+                                    <label
+                                        key={m.id}
+                                        className="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 p-2 text-xs hover:bg-slate-50 dark:border-border"
+                                    >
+                                        <Checkbox
+                                            checked={editSymptomForm.data.medicine_ids.includes(
+                                                m.id,
+                                            )}
+                                            onCheckedChange={() =>
+                                                toggleSymptomMedicine(
+                                                    editSymptomForm,
+                                                    m.id,
+                                                )
+                                            }
+                                        />
+                                        <span className="truncate font-medium">
+                                            {m.name}
+                                        </span>
+                                    </label>
+                                ))}
+                            </div>
+                        </div>
+
+                        <label className="flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-300">
+                            <Checkbox
+                                checked={editSymptomForm.data.is_active}
+                                onCheckedChange={(c) =>
+                                    editSymptomForm.setData(
+                                        'is_active',
+                                        Boolean(c),
+                                    )
+                                }
+                            />
+                            Aktifkan di halaman publik Cek Keswan
+                        </label>
+
+                        <DialogFooter className="gap-2">
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => setEditingSymptom(null)}
+                            >
+                                Batal
+                            </Button>
+                            <Button
+                                type="submit"
+                                disabled={editSymptomForm.processing}
+                                className="gap-1.5"
+                            >
+                                {editSymptomForm.processing ? (
+                                    <Spinner className="size-3.5" />
+                                ) : (
+                                    <Save className="size-3.5" />
+                                )}
+                                Simpan Perubahan
+                            </Button>
+                        </DialogFooter>
+                    </form>
+                </DialogContent>
+            </Dialog>
+
+            {/* ==================== MODAL EDIT JENIS HEWAN ==================== */}
+            <Dialog
+                open={Boolean(editingAnimalType)}
+                onOpenChange={(open) => !open && setEditingAnimalType(null)}
+            >
+                <DialogContent className="max-h-[88vh] max-w-xl overflow-y-auto rounded-2xl">
+                    <DialogHeader>
+                        <DialogTitle>Edit Jenis Hewan</DialogTitle>
+                        <DialogDescription>
+                            Perbarui nama, kategori, ikon, urutan tampil, atau
+                            status aktif jenis hewan.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <form onSubmit={submitEditAnimalType} className="space-y-4">
+                        <div className="grid gap-3 sm:grid-cols-2">
+                            <div className="grid gap-1">
+                                <Label className="text-xs">
+                                    Nama Jenis Hewan
+                                </Label>
+                                <Input
+                                    value={editAnimalTypeForm.data.name}
+                                    onChange={(e) =>
+                                        editAnimalTypeForm.setData(
+                                            'name',
+                                            e.target.value,
+                                        )
+                                    }
+                                    required
+                                />
+                                <InputError
+                                    message={editAnimalTypeForm.errors.name}
+                                />
+                            </div>
+                            <div className="grid gap-1">
+                                <Label className="text-xs">Kategori</Label>
+                                <Select
+                                    value={editAnimalTypeForm.data.category}
+                                    onValueChange={(v) =>
+                                        editAnimalTypeForm.setData(
+                                            'category',
+                                            v,
+                                        )
+                                    }
+                                >
+                                    <SelectTrigger className="h-10 rounded-xl bg-white">
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="ternak">
+                                            Ternak (Ruminansia)
+                                        </SelectItem>
+                                        <SelectItem value="unggas">
+                                            Unggas
+                                        </SelectItem>
+                                        <SelectItem value="kesayangan">
+                                            Hewan Kesayangan
+                                        </SelectItem>
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                        </div>
+
+                        <div className="grid gap-3 sm:grid-cols-2">
+                            <div className="grid gap-1">
+                                <Label className="text-xs">Ikon</Label>
+                                <Select
+                                    value={editAnimalTypeForm.data.icon}
+                                    onValueChange={(v) =>
+                                        editAnimalTypeForm.setData('icon', v)
+                                    }
+                                >
+                                    <SelectTrigger className="h-10 rounded-xl bg-white">
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="beef">
+                                            Ternak Besar (beef)
+                                        </SelectItem>
+                                        <SelectItem value="shield">
+                                            Kambing / Domba (shield)
+                                        </SelectItem>
+                                        <SelectItem value="bird">
+                                            Unggas (bird)
+                                        </SelectItem>
+                                        <SelectItem value="cat">
+                                            Kucing / Anjing (cat)
+                                        </SelectItem>
+                                        <SelectItem value="paw-print">
+                                            Umum (paw-print)
+                                        </SelectItem>
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                            <div className="grid gap-1">
+                                <Label className="text-xs">Urutan Tampil</Label>
+                                <Input
+                                    type="number"
+                                    min={0}
+                                    value={editAnimalTypeForm.data.sort_order}
+                                    onChange={(e) =>
+                                        editAnimalTypeForm.setData(
+                                            'sort_order',
+                                            e.target.value,
+                                        )
+                                    }
+                                />
+                            </div>
+                        </div>
+
+                        <div className="grid gap-1">
+                            <Label className="text-xs">Deskripsi Singkat</Label>
+                            <Input
+                                value={editAnimalTypeForm.data.description}
+                                onChange={(e) =>
+                                    editAnimalTypeForm.setData(
+                                        'description',
+                                        e.target.value,
+                                    )
+                                }
+                            />
+                        </div>
+
+                        <label className="flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-300">
+                            <Checkbox
+                                checked={editAnimalTypeForm.data.is_active}
+                                onCheckedChange={(c) =>
+                                    editAnimalTypeForm.setData(
+                                        'is_active',
+                                        Boolean(c),
+                                    )
+                                }
+                            />
+                            Tampilkan di halaman publik Cek Keswan
+                        </label>
+
+                        <DialogFooter className="gap-2">
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => setEditingAnimalType(null)}
+                            >
+                                Batal
+                            </Button>
+                            <Button
+                                type="submit"
+                                disabled={editAnimalTypeForm.processing}
+                                className="gap-1.5"
+                            >
+                                {editAnimalTypeForm.processing ? (
+                                    <Spinner className="size-3.5" />
+                                ) : (
+                                    <Save className="size-3.5" />
+                                )}
+                                Simpan Perubahan
+                            </Button>
+                        </DialogFooter>
+                    </form>
+                </DialogContent>
+            </Dialog>
+
             <Dialog
                 open={Boolean(editingDisease)}
                 onOpenChange={(open) => !open && setEditingDisease(null)}

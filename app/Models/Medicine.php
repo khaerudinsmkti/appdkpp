@@ -29,4 +29,11 @@ class Medicine extends Model
         return $this->belongsToMany(Disease::class, 'disease_medicine')
             ->withPivot(['priority', 'note']);
     }
+
+    public function symptoms(): BelongsToMany
+    {
+        return $this->belongsToMany(Symptom::class, 'medicine_symptom')
+            ->withPivot(['priority', 'note'])
+            ->orderByPivot('priority');
+    }
 }

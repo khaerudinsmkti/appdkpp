@@ -77,6 +77,7 @@ class AccessMatrixController extends Controller
 
             if ($role->slug === 'super_admin') {
                 $role->permissions()->sync($allPermissionIds);
+
                 continue;
             }
 

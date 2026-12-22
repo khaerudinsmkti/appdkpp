@@ -18,6 +18,16 @@ use Inertia\Response;
 
 class KeswanController extends Controller
 {
+    public function animalTypes(): Response
+    {
+        return $this->renderSection('animal-types');
+    }
+
+    public function symptoms(): Response
+    {
+        return $this->renderSection('symptoms');
+    }
+
     public function diseases(): Response
     {
         return $this->renderSection('diseases');
@@ -35,8 +45,33 @@ class KeswanController extends Controller
 
     private function renderSection(string $activeSection): Response
     {
-        $animalTypes = AnimalType::orderBy('sort_order')->get();
-        $symptoms = Symptom::orderBy('category')->orderBy('name')->get();
+        $animalTypes = AnimalType::withCount('diseases')
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->get();
+        $symptoms = Symptom::with(['medicines:id,name,category,requires_vet_prescription'])
+            ->withCount('diseases')
+            ->orderBy('category')
+            ->orderBy('name')
+            ->get()
+            ->map(fn (Symptom $s) => [
+                'id' => $s->id,
+                'code' => $s->code,
+                'name' => $s->name,
+                'category' => $s->category,
+                'description' => $s->description ?? '',
+                'visual_color' => $s->visual_color ?? '',
+                'visual_hint' => $s->visual_hint ?? '',
+                'is_active' => $s->is_active,
+                'diseases_count' => $s->diseases_count ?? 0,
+                'medicine_ids' => $s->medicines->pluck('id')->values()->all(),
+                'medicines' => $s->medicines->map(fn (Medicine $m) => [
+                    'id' => $m->id,
+                    'name' => $m->name,
+                    'category' => $m->category,
+                    'requires_vet_prescription' => $m->requires_vet_prescription,
+                ])->values()->all(),
+            ]);
         $medicines = Medicine::orderBy('category')->orderBy('name')->get();
 
         $diseases = Disease::with(['animalType:id,name', 'symptoms:id,name,category', 'medicines:id,name,category,requires_vet_prescription'])
@@ -83,6 +118,7 @@ class KeswanController extends Controller
             'diseases' => $diseases,
             'articles' => $articles,
             'stats' => [
+                'totalAnimalTypes' => AnimalType::count(),
                 'totalDiseases' => Disease::count(),
                 'totalMedicines' => Medicine::count(),
                 'totalSymptoms' => Symptom::count(),
@@ -90,6 +126,156 @@ class KeswanController extends Controller
                 'totalChecks' => KeswanCheckLog::count(),
             ],
         ]);
+    }
+
+    public function storeAnimalType(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:100'],
+            'category' => ['required', 'in:ternak,unggas,kesayangan'],
+            'description' => ['nullable', 'string', 'max:255'],
+            'icon' => ['nullable', 'string', 'max:40'],
+            'sort_order' => ['nullable', 'integer', 'min:0', 'max:9999'],
+            'is_active' => ['boolean'],
+        ]);
+
+        $baseSlug = Str::slug($validated['name']);
+        $slug = AnimalType::where('slug', $baseSlug)->exists()
+            ? $baseSlug.'-'.Str::lower(Str::random(4))
+            : $baseSlug;
+
+        AnimalType::create([
+            'slug' => $slug,
+            'name' => $validated['name'],
+            'category' => $validated['category'],
+            'description' => $validated['description'] ?? null,
+            'icon' => $validated['icon'] ?: 'paw-print',
+            'sort_order' => (int) ($validated['sort_order'] ?? ((int) AnimalType::max('sort_order') + 1)),
+            'is_active' => (bool) ($validated['is_active'] ?? true),
+        ]);
+
+        return back()->with('success', 'Jenis hewan berhasil ditambahkan.');
+    }
+
+    public function updateAnimalType(Request $request, AnimalType $animalType): RedirectResponse
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:100'],
+            'category' => ['required', 'in:ternak,unggas,kesayangan'],
+            'description' => ['nullable', 'string', 'max:255'],
+            'icon' => ['nullable', 'string', 'max:40'],
+            'sort_order' => ['nullable', 'integer', 'min:0', 'max:9999'],
+            'is_active' => ['boolean'],
+        ]);
+
+        $animalType->update([
+            'name' => $validated['name'],
+            'category' => $validated['category'],
+            'description' => $validated['description'] ?? null,
+            'icon' => $validated['icon'] ?: 'paw-print',
+            'sort_order' => (int) ($validated['sort_order'] ?? $animalType->sort_order),
+            'is_active' => (bool) ($validated['is_active'] ?? true),
+        ]);
+
+        return back()->with('success', 'Jenis hewan berhasil diperbarui.');
+    }
+
+    public function destroyAnimalType(AnimalType $animalType): RedirectResponse
+    {
+        if ($animalType->diseases()->exists()) {
+            return back()->with('error', 'Jenis hewan tidak dapat dihapus karena masih digunakan oleh data penyakit.');
+        }
+
+        $animalType->delete();
+
+        return back()->with('success', 'Jenis hewan berhasil dihapus.');
+    }
+
+    public function storeSymptom(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'code' => ['nullable', 'string', 'max:60'],
+            'name' => ['required', 'string', 'max:150'],
+            'category' => ['required', 'in:fisik,kotoran,perilaku,nafsu_makan'],
+            'description' => ['nullable', 'string', 'max:255'],
+            'visual_color' => ['nullable', 'string', 'max:30'],
+            'visual_hint' => ['nullable', 'string', 'max:180'],
+            'is_active' => ['boolean'],
+            'medicine_ids' => ['nullable', 'array'],
+            'medicine_ids.*' => ['integer', 'exists:medicines,id'],
+        ]);
+
+        $rawCode = trim((string) ($validated['code'] ?? ''));
+        $baseCode = Str::snake(Str::slug($rawCode !== '' ? $rawCode : $validated['name'], '_'));
+        if ($baseCode === '') {
+            $baseCode = 'gejala';
+        }
+        $code = Symptom::where('code', $baseCode)->exists()
+            ? Str::limit($baseCode, 50, '').'_'.Str::lower(Str::random(4))
+            : Str::limit($baseCode, 60, '');
+
+        $symptom = Symptom::create([
+            'code' => $code,
+            'name' => $validated['name'],
+            'category' => $validated['category'],
+            'description' => $validated['description'] ?? null,
+            'visual_color' => $validated['category'] === 'kotoran' ? ($validated['visual_color'] ?: '#D97706') : ($validated['visual_color'] ?? null),
+            'visual_hint' => $validated['visual_hint'] ?? null,
+            'is_active' => (bool) ($validated['is_active'] ?? true),
+        ]);
+
+        $this->syncSymptomMedicines($symptom, $validated['medicine_ids'] ?? []);
+
+        return back()->with('success', 'Gejala & ciri kotoran berhasil ditambahkan.');
+    }
+
+    public function updateSymptom(Request $request, Symptom $symptom): RedirectResponse
+    {
+        $validated = $request->validate([
+            'code' => ['nullable', 'string', 'max:60'],
+            'name' => ['required', 'string', 'max:150'],
+            'category' => ['required', 'in:fisik,kotoran,perilaku,nafsu_makan'],
+            'description' => ['nullable', 'string', 'max:255'],
+            'visual_color' => ['nullable', 'string', 'max:30'],
+            'visual_hint' => ['nullable', 'string', 'max:180'],
+            'is_active' => ['boolean'],
+            'medicine_ids' => ['nullable', 'array'],
+            'medicine_ids.*' => ['integer', 'exists:medicines,id'],
+        ]);
+
+        $rawCode = trim((string) ($validated['code'] ?? ''));
+        $code = $symptom->code;
+        if ($rawCode !== '' && $rawCode !== $symptom->code) {
+            $candidate = Str::limit(Str::snake(Str::slug($rawCode, '_')), 60, '');
+            if ($candidate !== '' && ! Symptom::where('code', $candidate)->whereKeyNot($symptom->id)->exists()) {
+                $code = $candidate;
+            }
+        }
+
+        $symptom->update([
+            'code' => $code,
+            'name' => $validated['name'],
+            'category' => $validated['category'],
+            'description' => $validated['description'] ?? null,
+            'visual_color' => $validated['category'] === 'kotoran' ? ($validated['visual_color'] ?: '#D97706') : ($validated['visual_color'] ?? null),
+            'visual_hint' => $validated['visual_hint'] ?? null,
+            'is_active' => (bool) ($validated['is_active'] ?? true),
+        ]);
+
+        $this->syncSymptomMedicines($symptom, $validated['medicine_ids'] ?? []);
+
+        return back()->with('success', 'Gejala & ciri kotoran berhasil diperbarui.');
+    }
+
+    public function destroySymptom(Symptom $symptom): RedirectResponse
+    {
+        if ($symptom->diseases()->exists()) {
+            return back()->with('error', 'Gejala tidak dapat dihapus karena masih digunakan oleh data penyakit.');
+        }
+
+        $symptom->delete();
+
+        return back()->with('success', 'Gejala & ciri kotoran berhasil dihapus.');
     }
 
     public function storeDisease(Request $request): RedirectResponse
@@ -293,6 +479,20 @@ class KeswanController extends Controller
         $article->delete();
 
         return back()->with('success', 'Artikel edukasi berhasil dihapus.');
+    }
+
+    /**
+     * @param  array<int, int>  $medicineIds
+     */
+    private function syncSymptomMedicines(Symptom $symptom, array $medicineIds): void
+    {
+        $medicineSync = [];
+        foreach ($medicineIds as $idx => $mid) {
+            $medicineSync[(int) $mid] = [
+                'priority' => $idx + 1,
+            ];
+        }
+        $symptom->medicines()->sync($medicineSync);
     }
 
     /**

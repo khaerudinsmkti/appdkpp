@@ -58,6 +58,30 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::redirect('admin/keswan', '/admin/keswan/penyakit')
         ->middleware('permission:keswan.view')
         ->name('admin.keswan.index');
+    Route::get('admin/keswan/jenis-hewan', [AdminKeswanController::class, 'animalTypes'])
+        ->middleware('permission:keswan.view')
+        ->name('admin.keswan.animal-types.index');
+    Route::post('admin/keswan/animal-types', [AdminKeswanController::class, 'storeAnimalType'])
+        ->middleware('permission:keswan.manage')
+        ->name('admin.keswan.animal-types.store');
+    Route::patch('admin/keswan/animal-types/{animalType}', [AdminKeswanController::class, 'updateAnimalType'])
+        ->middleware('permission:keswan.manage')
+        ->name('admin.keswan.animal-types.update');
+    Route::delete('admin/keswan/animal-types/{animalType}', [AdminKeswanController::class, 'destroyAnimalType'])
+        ->middleware('permission:keswan.manage')
+        ->name('admin.keswan.animal-types.destroy');
+    Route::get('admin/keswan/gejala', [AdminKeswanController::class, 'symptoms'])
+        ->middleware('permission:keswan.view')
+        ->name('admin.keswan.symptoms.index');
+    Route::post('admin/keswan/symptoms', [AdminKeswanController::class, 'storeSymptom'])
+        ->middleware('permission:keswan.manage')
+        ->name('admin.keswan.symptoms.store');
+    Route::patch('admin/keswan/symptoms/{symptom}', [AdminKeswanController::class, 'updateSymptom'])
+        ->middleware('permission:keswan.manage')
+        ->name('admin.keswan.symptoms.update');
+    Route::delete('admin/keswan/symptoms/{symptom}', [AdminKeswanController::class, 'destroySymptom'])
+        ->middleware('permission:keswan.manage')
+        ->name('admin.keswan.symptoms.destroy');
     Route::get('admin/keswan/penyakit', [AdminKeswanController::class, 'diseases'])
         ->middleware('permission:keswan.view')
         ->name('admin.keswan.diseases.index');
