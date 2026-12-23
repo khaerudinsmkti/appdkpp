@@ -14,6 +14,7 @@ void createInertiaApp({
         switch (true) {
             case name === 'portal' ||
                 name === 'welcome' ||
+                name === 'peta-tanam' ||
                 name === 'cek-keswan':
                 return null;
             case name.startsWith('auth/'):

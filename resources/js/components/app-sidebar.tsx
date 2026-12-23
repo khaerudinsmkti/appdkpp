@@ -19,6 +19,7 @@ import {
     ShieldCheck,
     Stethoscope,
     UserCog,
+    Wheat,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Sidebar, useSidebar } from '@/components/ui/sidebar';
@@ -63,6 +64,13 @@ const navigationItems: SidebarMenuLink[] = [
         icon: Layers,
         chipClass: 'bg-emerald-400/20 text-emerald-300',
         permission: 'spatial_maps.view',
+    },
+    {
+        title: 'Sebaran Tanam & Puso',
+        href: '/admin/tanam',
+        icon: Wheat,
+        chipClass: 'bg-lime-400/20 text-lime-300',
+        permission: 'crop_monitoring.view',
     },
     {
         title: 'Kelola Keswan',
@@ -129,7 +137,7 @@ const navigationItems: SidebarMenuLink[] = [
 ];
 
 export function AppSidebar() {
-    const { name, auth } = usePage().props;
+    const { auth } = usePage().props;
     const { state, isMobile, toggleSidebar, setOpenMobile } = useSidebar();
     const { isCurrentOrParentUrl } = useCurrentUrl();
     const [searchQuery, setSearchQuery] = useState('');
@@ -240,16 +248,22 @@ export function AppSidebar() {
                         prefetch
                         className="flex min-w-0 items-center gap-3"
                     >
-                        <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-sky-400 to-blue-600 shadow-sm">
-                            <Layers
-                                className="size-4 text-white"
-                                strokeWidth={1.75}
+                        <div className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#1E3EAD] shadow-sm ring-1 ring-white/25">
+                            <img
+                                src="/images/logo-emblem.png?v=2"
+                                alt="Logo SI KETAN AYU"
+                                className="size-full object-cover"
                             />
                         </div>
                         {!isCollapsed && (
-                            <span className="truncate text-[15px] leading-tight font-bold tracking-tight text-white">
-                                {name || 'DKPP Indramayu'}
-                            </span>
+                            <div className="min-w-0">
+                                <span className="block truncate text-[15px] leading-tight font-bold tracking-tight text-white">
+                                    SI Ketan AYU
+                                </span>
+                                <span className="mt-0.5 block truncate text-[10px] leading-tight text-blue-100/75">
+                                    Sistem Informasi Ketahanan Pangan Indramayu
+                                </span>
+                            </div>
                         )}
                     </Link>
                 </div>

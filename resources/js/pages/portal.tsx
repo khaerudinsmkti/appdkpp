@@ -12,6 +12,7 @@ import {
     ShoppingBasket,
     Sprout,
     Stethoscope,
+    Wheat,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -24,6 +25,7 @@ interface PortalProps {
         activeMapsCount: number;
         activeDiseasesCount: number;
         publishedArticlesCount: number;
+        plantedVillagesCount?: number;
     };
 }
 
@@ -58,6 +60,22 @@ export default function Portal({ stats }: PortalProps) {
                 'border-cyan-400/25 bg-cyan-500/15 text-[#0E8A9E] dark:text-cyan-300',
             accentTextClass: 'text-[#0E8A9E] dark:text-cyan-300',
             meta: `${stats.activeMapsCount} Layer Aktif • 31 Kecamatan`,
+        },
+        {
+            id: 'peta-tanam',
+            title: 'Peta Sebaran Tanam, Kekeringan & Puso',
+            division: 'Bidang Tanaman Pangan • Level Desa',
+            description:
+                'Pemantauan luas tanam, kekeringan, dan puso per desa dengan perkiraan waktu panen otomatis dan gradasi warna wilayah yang berubah saat mendekati panen.',
+            href: '/peta-tanam',
+            status: 'active',
+            icon: Wheat,
+            cardClass:
+                'border-emerald-200/80 bg-gradient-to-br from-emerald-50 via-[#F2FBF7] to-white hover:border-emerald-300 dark:border-emerald-500/25 dark:from-emerald-950/40 dark:to-slate-900/60',
+            iconBoxClass:
+                'border-emerald-400/25 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
+            accentTextClass: 'text-emerald-700 dark:text-emerald-300',
+            meta: `${stats.plantedVillagesCount ?? 0} Desa Terpantau • Simulasi Panen`,
         },
         {
             id: 'cek-keswan',

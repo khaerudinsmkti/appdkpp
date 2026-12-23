@@ -34,6 +34,20 @@ class AccessMatrixSeeder extends Seeder
                 'description' => 'Mengunggah, mengaktifkan/nonaktifkan, dan menghapus file KMZ/GeoJSON.',
             ],
 
+            // Peta Tanam, Kekeringan & Puso
+            [
+                'slug' => 'crop_monitoring.view',
+                'name' => 'Lihat Data Tanam, Kekeringan & Puso',
+                'module' => 'Sebaran Tanam & Panen',
+                'description' => 'Melihat laporan luas tanam, perkiraan panen, kekeringan, dan puso level desa.',
+            ],
+            [
+                'slug' => 'crop_monitoring.manage',
+                'name' => 'Kelola Data Tanam, Kekeringan & Puso',
+                'module' => 'Sebaran Tanam & Panen',
+                'description' => 'Menambah, mengubah, menghapus, dan impor CSV laporan tanam & puso per desa.',
+            ],
+
             // Kesehatan Hewan (Keswan)
             [
                 'slug' => 'keswan.view',
@@ -87,9 +101,15 @@ class AccessMatrixSeeder extends Seeder
             ],
             'admin_peta' => [
                 'name' => 'Admin Peta LP2B & LSD',
-                'description' => 'Mengelola peta spasial LP2B dan LSD Kabupaten Indramayu.',
+                'description' => 'Mengelola peta spasial LP2B, LSD, dan sebaran tanam/panen Kabupaten Indramayu.',
                 'is_system' => true,
-                'permissions' => ['dashboard.view', 'spatial_maps.view', 'spatial_maps.manage'],
+                'permissions' => [
+                    'dashboard.view',
+                    'spatial_maps.view',
+                    'spatial_maps.manage',
+                    'crop_monitoring.view',
+                    'crop_monitoring.manage',
+                ],
             ],
             'admin_keswan' => [
                 'name' => 'Admin Keswan',
@@ -99,9 +119,9 @@ class AccessMatrixSeeder extends Seeder
             ],
             'operator' => [
                 'name' => 'Operator / Verifikator',
-                'description' => 'Akses baca untuk memantau dashboard, data peta, dan data Keswan.',
+                'description' => 'Akses baca untuk memantau dashboard, data peta, tanam/panen, dan data Keswan.',
                 'is_system' => false,
-                'permissions' => ['dashboard.view', 'spatial_maps.view', 'keswan.view'],
+                'permissions' => ['dashboard.view', 'spatial_maps.view', 'crop_monitoring.view', 'keswan.view'],
             ],
         ];
 

@@ -1,19 +1,29 @@
 <?php
 
 use App\Http\Controllers\Admin\AccessMatrixController;
+use App\Http\Controllers\Admin\CropMonitoringController;
+use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\KeswanController as AdminKeswanController;
 use App\Http\Controllers\Admin\SpatialMapController;
+use App\Http\Controllers\PublicCropMapController;
 use App\Http\Controllers\PublicKeswanController;
 use App\Http\Controllers\PublicMapController;
 use App\Http\Controllers\PublicPortalController;
+use App\Http\Controllers\PublicVisitorController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [PublicPortalController::class, 'index'])->name('home');
 Route::get('/peta-lp2b', [PublicMapController::class, 'index'])->name('peta.index');
+Route::get('/peta-tanam', [PublicCropMapController::class, 'index'])->name('crop-map.index');
+Route::get('/peta-tanam/export-pdf', [PublicCropMapController::class, 'exportPdf'])->name('crop-map.export-pdf');
 
 Route::get('/cek-keswan', [PublicKeswanController::class, 'index'])->name('keswan.index');
 Route::post('/cek-keswan/analyze-photo', [PublicKeswanController::class, 'analyzePhoto'])->name('keswan.analyze-photo');
 Route::post('/cek-keswan/diagnose', [PublicKeswanController::class, 'diagnose'])->name('keswan.diagnose');
+
+Route::post('/visitor-survey', [PublicVisitorController::class, 'store'])
+    ->middleware('throttle:20,1')
+    ->name('visitor-survey.store');
 
 Route::get('/peta/{filename}', [PublicMapController::class, 'baseMap'])
     ->where('filename', 'indramayu_kecamatan\.json|indramayu_desa\.json')
@@ -31,7 +41,9 @@ Route::post('/peta/check-coordinate', [PublicMapController::class, 'checkCoordin
     ->name('peta.check-coordinate');
 
 Route::middleware(['auth', 'verified'])->group(function () {
-    Route::inertia('dashboard', 'dashboard')->name('dashboard');
+    Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
+    Route::get('dashboard/visitors/export', [DashboardController::class, 'exportVisitorsCsv'])
+        ->name('dashboard.visitors.export');
 
     Route::get('admin/peta', [SpatialMapController::class, 'index'])
         ->middleware('permission:spatial_maps.view')
@@ -54,6 +66,28 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::delete('admin/peta/{spatialMap}', [SpatialMapController::class, 'destroy'])
         ->middleware('permission:spatial_maps.manage')
         ->name('spatial-maps.destroy');
+
+    Route::get('admin/tanam', [CropMonitoringController::class, 'index'])
+        ->middleware('permission:crop_monitoring.view')
+        ->name('admin.crop-monitoring.index');
+    Route::post('admin/tanam', [CropMonitoringController::class, 'store'])
+        ->middleware('permission:crop_monitoring.manage')
+        ->name('admin.crop-monitoring.store');
+    Route::patch('admin/tanam/{report}', [CropMonitoringController::class, 'update'])
+        ->middleware('permission:crop_monitoring.manage')
+        ->name('admin.crop-monitoring.update');
+    Route::delete('admin/tanam/{report}', [CropMonitoringController::class, 'destroy'])
+        ->middleware('permission:crop_monitoring.manage')
+        ->name('admin.crop-monitoring.destroy');
+    Route::post('admin/tanam/commodities', [CropMonitoringController::class, 'storeCommodity'])
+        ->middleware('permission:crop_monitoring.manage')
+        ->name('admin.crop-monitoring.commodities.store');
+    Route::get('admin/tanam/template-csv', [CropMonitoringController::class, 'templateCsv'])
+        ->middleware('permission:crop_monitoring.view')
+        ->name('admin.crop-monitoring.template');
+    Route::post('admin/tanam/import-csv', [CropMonitoringController::class, 'importCsv'])
+        ->middleware('permission:crop_monitoring.manage')
+        ->name('admin.crop-monitoring.import');
 
     Route::redirect('admin/keswan', '/admin/keswan/penyakit')
         ->middleware('permission:keswan.view')

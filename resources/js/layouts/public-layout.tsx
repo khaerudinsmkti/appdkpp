@@ -1,20 +1,22 @@
 import { Link, usePage } from '@inertiajs/react';
 import {
     Home,
-    Layers,
     LogIn,
     MapPin,
     MapPinned,
     Menu,
     Stethoscope,
+    Wheat,
     X,
 } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { BackToTop } from '@/components/back-to-top';
+import { PwaInstallButton } from '@/components/pwa-install-button';
+import { VisitorSurveyPopup } from '@/components/visitor-survey-popup';
 import { cn } from '@/lib/utils';
 import { dashboard, home, login } from '@/routes';
 
-type PublicNavKey = 'home' | 'peta' | 'keswan';
+type PublicNavKey = 'home' | 'peta' | 'tanam' | 'keswan';
 
 interface PublicLayoutProps {
     activeNav: PublicNavKey;
@@ -40,6 +42,12 @@ const navItems: Array<{
         icon: MapPinned,
     },
     {
+        key: 'tanam',
+        label: 'Peta Tanam & Panen',
+        href: '/peta-tanam',
+        icon: Wheat,
+    },
+    {
         key: 'keswan',
         label: 'Cek Keswan',
         href: '/cek-keswan',
@@ -57,28 +65,31 @@ export default function PublicLayout({
     return (
         <div className="flex min-h-[100dvh] flex-col bg-canvas text-[#1E293B] dark:bg-background dark:text-foreground">
             {/* Consistent GovTech Navy Header */}
-            <header className="z-sticky sticky top-0 z-[200] border-b border-white/10 bg-shell text-white shadow-md">
+            <header className="sticky top-0 z-[1100] border-b border-white/10 bg-shell text-white shadow-md">
                 <div className="mx-auto flex h-16 max-w-[1280px] items-center justify-between gap-4 px-4 sm:px-6">
                     {/* Consistent Brand Logo & Name */}
                     <Link
                         href={home()}
                         className="flex min-w-0 items-center gap-3"
                     >
-                        <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-sky-400 to-blue-600 text-white shadow-sm">
-                            <Layers className="size-4.5" strokeWidth={1.75} />
+                        <div className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#1E3EAD] shadow-sm ring-1 ring-white/25">
+                            <img
+                                src="/images/logo-emblem.png?v=2"
+                                alt="Logo SI KETAN AYU DKPP Indramayu"
+                                className="size-full object-cover"
+                            />
                         </div>
                         <div className="min-w-0">
                             <div className="flex items-center gap-2">
                                 <span className="truncate text-[15px] font-bold tracking-tight text-white">
-                                    DKPP Indramayu
+                                    SI Ketan AYU
                                 </span>
                                 <span className="hidden rounded-full bg-[#F59E0B] px-2 py-0.5 text-[10px] font-bold text-slate-900 sm:inline-flex">
                                     LAYANAN PUBLIK
                                 </span>
                             </div>
                             <p className="hidden truncate text-[11px] text-blue-100/80 sm:block">
-                                Dinas Ketahanan Pangan dan Pertanian Kab.
-                                Indramayu
+                                Sistem Informasi Ketahanan Pangan Indramayu
                             </p>
                         </div>
                     </Link>
@@ -113,6 +124,8 @@ export default function PublicLayout({
                         })}
 
                         <span className="mx-1.5 h-5 w-px bg-white/15" />
+
+                        <PwaInstallButton />
 
                         {auth.user ? (
                             <Link
@@ -172,7 +185,8 @@ export default function PublicLayout({
                                     </Link>
                                 );
                             })}
-                            <div className="mt-1 border-t border-white/10 pt-2">
+                            <div className="mt-1 space-y-2 border-t border-white/10 pt-2">
+                                <PwaInstallButton className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#F59E0B] px-3 py-2 text-xs font-bold text-slate-900" />
                                 {auth.user ? (
                                     <Link
                                         href={dashboard()}
@@ -208,23 +222,24 @@ export default function PublicLayout({
                         {/* Left Column: Brand & Multi-Service Portal Description */}
                         <div className="space-y-4 md:col-span-7">
                             <div className="flex items-center gap-3">
-                                <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-sky-400 to-blue-600 text-white shadow-sm">
-                                    <Layers
-                                        className="size-4.5"
-                                        strokeWidth={1.75}
+                                <div className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#1E3EAD] shadow-sm ring-1 ring-white/25">
+                                    <img
+                                        src="/images/logo-emblem.png?v=2"
+                                        alt="Logo SI KETAN AYU DKPP Indramayu"
+                                        className="size-full object-cover"
                                     />
                                 </div>
                                 <div>
                                     <div className="flex items-center gap-2">
                                         <span className="text-[15px] font-bold tracking-tight text-white">
-                                            DKPP Indramayu
+                                            SI Ketan AYU
                                         </span>
                                         <span className="rounded-full bg-[#F59E0B] px-2 py-0.5 text-[10px] font-bold text-slate-900">
                                             PORTAL LAYANAN
                                         </span>
                                     </div>
                                     <p className="text-xs text-blue-200/80">
-                                        Portal Layanan Digital Terpadu Kab.
+                                        Sistem Informasi Ketahanan Pangan
                                         Indramayu
                                     </p>
                                 </div>
@@ -294,6 +309,7 @@ export default function PublicLayout({
             </footer>
 
             <BackToTop />
+            <VisitorSurveyPopup />
         </div>
     );
 }

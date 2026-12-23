@@ -1,5 +1,4 @@
-import { Link, usePage } from '@inertiajs/react';
-import { Layers } from 'lucide-react';
+import { Link } from '@inertiajs/react';
 import { home } from '@/routes';
 import type { AuthLayoutProps } from '@/types';
 
@@ -8,8 +7,6 @@ export default function AuthSimpleLayout({
     title,
     description,
 }: AuthLayoutProps) {
-    const { name } = usePage().props;
-
     return (
         <div className="relative flex min-h-[100dvh] flex-col items-center justify-center overflow-hidden bg-shell p-4 sm:p-6 md:p-10">
             <div className="animate-material-in relative z-10 w-full max-w-md">
@@ -18,14 +15,23 @@ export default function AuthSimpleLayout({
                     <div className="relative flex items-center justify-between overflow-hidden bg-gradient-to-r from-[#0A4785] via-[#1360B0] to-[#4A9BE8] px-6 py-4 text-white">
                         <Link
                             href={home()}
-                            className="relative z-10 flex items-center gap-3"
+                            className="relative z-10 flex min-w-0 items-center gap-3"
                         >
-                            <div className="flex size-8 items-center justify-center rounded-lg bg-white/15 shadow-sm">
-                                <Layers className="size-4 text-white" strokeWidth={1.75} />
+                            <div className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#1E3EAD] shadow-sm ring-1 ring-white/25">
+                                <img
+                                    src="/images/logo-emblem.png?v=2"
+                                    alt="Logo SI Ketan AYU"
+                                    className="size-full object-cover"
+                                />
                             </div>
-                            <span className="text-sm font-bold tracking-tight">
-                                {name || 'DKPP Indramayu'}
-                            </span>
+                            <div className="min-w-0">
+                                <span className="block truncate text-sm leading-tight font-bold tracking-tight">
+                                    SI Ketan AYU
+                                </span>
+                                <span className="block truncate text-[10px] leading-tight text-blue-100/85">
+                                    Sistem Informasi Ketahanan Pangan Indramayu
+                                </span>
+                            </div>
                         </Link>
 
                         <div
