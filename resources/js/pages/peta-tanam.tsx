@@ -1223,118 +1223,195 @@ export default function PetaTanam({
             <Head title="Peta Sebaran Tanam, Kekeringan, Puso & Perkiraan Panen — SI Ketan AYU" />
 
             <PublicLayout activeNav="tanam">
-                {/* Compact GovTech Hero Banner */}
-                <section className="border-b border-slate-200 bg-gradient-to-r from-[#0A4785] via-[#1360B0] to-[#2574C7] py-7 text-white">
-                    <div className="mx-auto max-w-[1280px] px-4 sm:px-6">
-                        <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
-                            <div className="space-y-1.5">
-                                <div className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/15 px-3 py-0.5 text-[11px] font-semibold text-blue-50">
-                                    <Wheat className="size-3.5 text-amber-300" />
-                                    <span>
-                                        LEVEL DESA &amp; KECAMATAN •{' '}
-                                        {totalVillages} DESA / {totalKecamatan}{' '}
-                                        KECAMATAN
+                {/* ==================== GOVTECH HERO BANNER ==================== */}
+                <section className="relative overflow-hidden border-b border-slate-200 bg-gradient-to-br from-[#0A4785] via-[#1360B0] to-[#2574C7] py-10 text-white sm:py-12 lg:py-14">
+                    {/* Subtle Radial Dot Matrix Pattern */}
+                    <div
+                        className="pointer-events-none absolute inset-0 opacity-[0.08]"
+                        style={{
+                            backgroundImage:
+                                'radial-gradient(white 1.2px, transparent 1.2px)',
+                            backgroundSize: '24px 24px',
+                        }}
+                    />
+
+                    <div className="relative mx-auto max-w-[1280px] px-4 sm:px-6">
+                        <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12 lg:gap-10">
+                            {/* Left Hero Copy */}
+                            <div className="space-y-4 lg:col-span-7">
+                                <div className="inline-flex flex-wrap items-center gap-2 rounded-full border border-white/25 bg-white/15 px-3.5 py-1 text-xs font-medium text-blue-50 backdrop-blur-sm">
+                                    <span className="relative flex size-2">
+                                        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#F59E0B] opacity-75" />
+                                        <span className="relative inline-flex size-2 rounded-full bg-[#F59E0B]" />
+                                    </span>
+                                    <span className="font-bold tracking-wide text-white">
+                                        BIDANG TANAMAN PANGAN
+                                    </span>
+                                    <span className="text-white/40">|</span>
+                                    <span className="text-blue-100">
+                                        {totalVillages} Desa • {totalKecamatan}{' '}
+                                        Kecamatan
                                     </span>
                                 </div>
-                                <h1 className="text-xl font-extrabold tracking-tight sm:text-2xl">
-                                    Peta Sebaran Luas Tanam, Kekeringan, Puso
-                                    &amp; Perkiraan Panen
-                                </h1>
-                                <p className="max-w-2xl text-xs leading-relaxed text-blue-100/90 sm:text-sm">
-                                    Pantau fase pertumbuhan tanaman, estimasi
-                                    waktu panen dengan gradasi warna otomatis
-                                    per desa, serta sebaran kekeringan dan puso
-                                    di Kabupaten Indramayu.
-                                </p>
+
+                                <div className="space-y-2.5">
+                                    <h1 className="text-2xl font-extrabold tracking-tight text-white sm:text-3xl lg:text-[34px] lg:leading-[1.18]">
+                                        Peta Sebaran Luas Tanam,{' '}
+                                        <span className="text-sky-200">
+                                            Kekeringan, Puso &amp; Perkiraan
+                                            Panen
+                                        </span>
+                                    </h1>
+                                    <p className="prose-measure text-sm leading-relaxed text-blue-100/90 sm:text-base">
+                                        Pemantauan geospasial interaktif level
+                                        desa dan kecamatan di Kabupaten
+                                        Indramayu. Lacak fase pertumbuhan
+                                        tanaman dengan gradasi warna otomatis
+                                        menjelang panen, simulasi waktu panen,
+                                        serta sebaran lahan terdampak kekeringan
+                                        dan puso.
+                                    </p>
+                                </div>
+
+                                <div className="flex flex-wrap items-center gap-3 pt-1">
+                                    <Button
+                                        size="lg"
+                                        asChild
+                                        className="h-11 gap-2 rounded-xl bg-[#F59E0B] px-5 font-bold text-slate-900 shadow-md hover:bg-amber-400"
+                                    >
+                                        <a href="#peta-sebaran-tanam">
+                                            <Wheat className="size-4" />
+                                            <span>Jelajahi Peta Sebaran</span>
+                                        </a>
+                                    </Button>
+                                    <Button
+                                        size="lg"
+                                        variant="outline"
+                                        asChild
+                                        className="h-11 gap-2 rounded-xl border-white/25 bg-white/15 px-5 font-semibold text-white hover:border-white/40 hover:bg-white/25 hover:text-white"
+                                    >
+                                        <a href="#daftar-wilayah-tanam">
+                                            <FileDown className="size-4 text-sky-200" />
+                                            <span>
+                                                Daftar Wilayah &amp; Export PDF
+                                            </span>
+                                        </a>
+                                    </Button>
+                                </div>
                             </div>
 
-                            <div className="flex shrink-0 flex-wrap items-center gap-2">
-                                <span className="rounded-xl border border-white/20 bg-white/10 px-3 py-2 text-xs font-medium text-blue-50">
-                                    Tanggal Pantau:{' '}
-                                    <strong className="text-amber-300">
-                                        {formatDateId(simulationDate)}
-                                    </strong>
-                                </span>
+                            {/* Right Floating White Summary Card */}
+                            <div className="lg:col-span-5">
+                                <div className="rounded-2xl border border-white/20 bg-white p-5 text-[#1E293B] shadow-2xl dark:border-border dark:bg-card dark:text-foreground">
+                                    <div className="flex items-center justify-between border-b border-slate-200 pb-3 dark:border-border">
+                                        <div>
+                                            <h2 className="text-sm font-bold text-[#0F172A] dark:text-foreground">
+                                                Ringkasan Pemantauan{' '}
+                                                {filters.season === 'ALL'
+                                                    ? 'Semua Musim'
+                                                    : filters.season}{' '}
+                                                {filters.year}
+                                            </h2>
+                                            <p className="text-[11px] text-slate-500">
+                                                Tanggal Pantau:{' '}
+                                                <strong className="text-primary">
+                                                    {formatDateId(
+                                                        simulationDate,
+                                                    )}
+                                                </strong>
+                                            </p>
+                                        </div>
+                                        <Badge
+                                            variant="success"
+                                            className="text-[10px]"
+                                        >
+                                            LIVE GIS
+                                        </Badge>
+                                    </div>
+
+                                    <div className="mt-3.5 grid grid-cols-2 gap-2.5">
+                                        <div className="rounded-xl border border-emerald-200/70 bg-emerald-50/75 p-3 dark:border-emerald-500/25 dark:bg-emerald-950/35">
+                                            <div className="flex items-center justify-between gap-1">
+                                                <p className="text-[11px] font-semibold text-emerald-800 dark:text-emerald-300">
+                                                    Total Luas Tanam
+                                                </p>
+                                                <Sprout className="size-3.5 text-emerald-600 dark:text-emerald-400" />
+                                            </div>
+                                            <p className="mt-1 text-lg font-extrabold text-[#0F172A] dark:text-white">
+                                                {formatNumber(kpi.totalPlanting)}{' '}
+                                                Ha
+                                            </p>
+                                            <p className="text-[10px] text-slate-500">
+                                                {kpi.plantedVillages} desa •{' '}
+                                                {kpi.plantedKecamatan}/
+                                                {totalKecamatan} kec.
+                                            </p>
+                                        </div>
+                                        <div className="rounded-xl border border-amber-200/80 bg-[#FEF6D8]/80 p-3 dark:border-amber-500/25 dark:bg-amber-950/35">
+                                            <div className="flex items-center justify-between gap-1">
+                                                <p className="text-[11px] font-semibold text-[#A16207] dark:text-amber-300">
+                                                    Siap / Panen Raya
+                                                </p>
+                                                <Wheat className="size-3.5 text-[#A16207] dark:text-amber-400" />
+                                            </div>
+                                            <p className="mt-1 text-lg font-extrabold text-[#0F172A] dark:text-white">
+                                                {formatNumber(
+                                                    kpi.readyHarvestHa,
+                                                )}{' '}
+                                                Ha
+                                            </p>
+                                            <p className="text-[10px] text-slate-500">
+                                                {kpi.readyHarvestCount} wil. •
+                                                Est.{' '}
+                                                {formatNumber(
+                                                    kpi.totalProduction,
+                                                    0,
+                                                )}{' '}
+                                                Ton GKP
+                                            </p>
+                                        </div>
+                                        <div className="rounded-xl border border-orange-200/70 bg-orange-50/75 p-3 dark:border-orange-500/25 dark:bg-orange-950/35">
+                                            <div className="flex items-center justify-between gap-1">
+                                                <p className="text-[11px] font-semibold text-orange-800 dark:text-orange-300">
+                                                    Luas Kekeringan
+                                                </p>
+                                                <Droplets className="size-3.5 text-orange-600 dark:text-orange-400" />
+                                            </div>
+                                            <p className="mt-1 text-lg font-extrabold text-[#0F172A] dark:text-white">
+                                                {formatNumber(kpi.totalDrought)}{' '}
+                                                Ha
+                                            </p>
+                                            <p className="text-[10px] text-slate-500">
+                                                {kpi.droughtCount} wilayah
+                                                terdampak
+                                            </p>
+                                        </div>
+                                        <div className="rounded-xl border border-rose-200/70 bg-rose-50/75 p-3 dark:border-rose-500/25 dark:bg-rose-950/35">
+                                            <div className="flex items-center justify-between gap-1">
+                                                <p className="text-[11px] font-semibold text-rose-800 dark:text-rose-300">
+                                                    Luas Puso
+                                                </p>
+                                                <AlertTriangle className="size-3.5 text-rose-600 dark:text-rose-400" />
+                                            </div>
+                                            <p className="mt-1 text-lg font-extrabold text-[#0F172A] dark:text-white">
+                                                {formatNumber(kpi.totalPuso)} Ha
+                                            </p>
+                                            <p className="text-[10px] text-slate-500">
+                                                {kpi.pusoCount} wilayah
+                                                melaporkan
+                                            </p>
+                                        </div>
+                                    </div>
+                                </div>
                             </div>
                         </div>
                     </div>
                 </section>
 
-                <main className="mx-auto max-w-[1280px] space-y-5 px-4 py-6 sm:px-6">
-                    {/* 4 Compact KPI Cards */}
-                    <section className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
-                        <div className="rounded-2xl border border-emerald-200/80 bg-gradient-to-br from-emerald-50 via-white to-white p-4 shadow-xs dark:border-emerald-500/25 dark:from-emerald-950/35 dark:to-card">
-                            <div className="flex items-center justify-between">
-                                <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-                                    Total Luas Tanam
-                                </span>
-                                <span className="flex size-8 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
-                                    <Sprout className="size-4" />
-                                </span>
-                            </div>
-                            <p className="mt-2 text-xl font-extrabold tracking-tight text-[#0F172A] dark:text-white">
-                                {formatNumber(kpi.totalPlanting)} Ha
-                            </p>
-                            <p className="mt-0.5 text-[11px] text-slate-500">
-                                {kpi.plantedVillages} desa •{' '}
-                                {kpi.plantedKecamatan}/{totalKecamatan} kec.
-                                terdata
-                            </p>
-                        </div>
-
-                        <div className="rounded-2xl border border-amber-200/80 bg-gradient-to-br from-[#FEF6D8] via-[#FEF9E7] to-white p-4 shadow-xs dark:border-amber-500/25 dark:from-amber-950/35 dark:to-card">
-                            <div className="flex items-center justify-between">
-                                <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-                                    Siap / Panen Raya (≤14 Hr)
-                                </span>
-                                <span className="flex size-8 items-center justify-center rounded-lg bg-amber-500/20 text-[#A16207] dark:text-amber-300">
-                                    <Wheat className="size-4" />
-                                </span>
-                            </div>
-                            <p className="mt-2 text-xl font-extrabold tracking-tight text-[#0F172A] dark:text-white">
-                                {formatNumber(kpi.readyHarvestHa)} Ha
-                            </p>
-                            <p className="mt-0.5 text-[11px] text-slate-500">
-                                {kpi.readyHarvestCount} wilayah • Est.{' '}
-                                {formatNumber(kpi.totalProduction, 0)} Ton GKP
-                            </p>
-                        </div>
-
-                        <div className="rounded-2xl border border-orange-200/80 bg-gradient-to-br from-orange-50 via-white to-white p-4 shadow-xs dark:border-orange-500/25 dark:from-orange-950/35 dark:to-card">
-                            <div className="flex items-center justify-between">
-                                <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-                                    Luas Kekeringan
-                                </span>
-                                <span className="flex size-8 items-center justify-center rounded-lg bg-orange-500/15 text-orange-700 dark:text-orange-300">
-                                    <Droplets className="size-4" />
-                                </span>
-                            </div>
-                            <p className="mt-2 text-xl font-extrabold tracking-tight text-[#0F172A] dark:text-white">
-                                {formatNumber(kpi.totalDrought)} Ha
-                            </p>
-                            <p className="mt-0.5 text-[11px] text-slate-500">
-                                {kpi.droughtCount} wilayah terdampak kekeringan
-                            </p>
-                        </div>
-
-                        <div className="rounded-2xl border border-rose-200/80 bg-gradient-to-br from-rose-50 via-white to-white p-4 shadow-xs dark:border-rose-500/25 dark:from-rose-950/35 dark:to-card">
-                            <div className="flex items-center justify-between">
-                                <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-                                    Luas Puso (Gagal Panen)
-                                </span>
-                                <span className="flex size-8 items-center justify-center rounded-lg bg-rose-500/15 text-rose-700 dark:text-rose-300">
-                                    <AlertTriangle className="size-4" />
-                                </span>
-                            </div>
-                            <p className="mt-2 text-xl font-extrabold tracking-tight text-[#0F172A] dark:text-white">
-                                {formatNumber(kpi.totalPuso)} Ha
-                            </p>
-                            <p className="mt-0.5 text-[11px] text-slate-500">
-                                {kpi.pusoCount} wilayah melaporkan puso
-                            </p>
-                        </div>
-                    </section>
-
+                <main
+                    id="peta-sebaran-tanam"
+                    className="mx-auto max-w-[1280px] scroll-mt-20 space-y-5 px-4 py-6 sm:px-6"
+                >
                     {/* Map Control Bar */}
                     <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-border dark:bg-card">
                         <div className="flex flex-col justify-between gap-3 lg:flex-row lg:items-center">
@@ -2135,7 +2212,10 @@ export default function PetaTanam({
                     </section>
 
                     {/* Village Summary Table */}
-                    <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-border dark:bg-card">
+                    <section
+                        id="daftar-wilayah-tanam"
+                        className="scroll-mt-20 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-border dark:bg-card"
+                    >
                         <div className="flex flex-col justify-between gap-3 border-b border-slate-200 px-5 py-4 sm:flex-row sm:items-center dark:border-border">
                             <div className="flex flex-wrap items-center gap-2">
                                 <span className="size-2 rounded-full bg-primary" />
