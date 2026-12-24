@@ -1,6 +1,7 @@
 import { Head, router, useForm } from '@inertiajs/react';
 import {
     Activity,
+    AlertTriangle,
     BookOpen,
     ImageIcon,
     PawPrint,
@@ -12,6 +13,7 @@ import {
     Trash2,
 } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
+import { toast } from 'sonner';
 import InputError from '@/components/input-error';
 import { PageBanner } from '@/components/page-banner';
 import { Badge } from '@/components/ui/badge';
@@ -43,6 +45,7 @@ interface AnimalType {
     category: string;
     description: string | null;
     icon: string;
+    image_url?: string | null;
     is_active: boolean;
     sort_order: number;
     diseases_count?: number;
@@ -164,14 +167,26 @@ export default function AdminKeswanIndex({
     const meta = SECTION_META[activeSection] ?? SECTION_META.diseases;
 
     // ==================== CREATE FORMS ====================
-    const animalTypeForm = useForm({
+    const animalTypeForm = useForm<{
+        name: string;
+        category: string;
+        description: string;
+        icon: string;
+        sort_order: string;
+        is_active: boolean;
+        image: File | null;
+    }>({
         name: '',
         category: 'ternak',
         description: '',
         icon: 'paw-print',
         sort_order: String((animalTypes.length || 0) + 1),
         is_active: true,
+        image: null,
     });
+    const [animalImagePreview, setAnimalImagePreview] = useState<string | null>(
+        null,
+    );
 
     const [symptomCategoryFilter, setSymptomCategoryFilter] =
         useState<string>('ALL');
@@ -230,16 +245,37 @@ export default function AdminKeswanIndex({
     // ==================== EDIT DIALOG STATES ====================
     const [editingAnimalType, setEditingAnimalType] =
         useState<AnimalType | null>(null);
-    const editAnimalTypeForm = useForm({
+    const editAnimalTypeForm = useForm<{
+        name: string;
+        category: string;
+        description: string;
+        icon: string;
+        sort_order: string;
+        is_active: boolean;
+        image: File | null;
+        remove_image: boolean;
+    }>({
         name: '',
         category: 'ternak',
         description: '',
         icon: 'paw-print',
         sort_order: '1',
         is_active: true,
+        image: null,
+        remove_image: false,
     });
+    const [editAnimalImagePreview, setEditAnimalImagePreview] = useState<
+        string | null
+    >(null);
 
     const [editingSymptom, setEditingSymptom] = useState<Symptom | null>(null);
+    const [pendingDelete, setPendingDelete] = useState<{
+        typeLabel: string;
+        name: string;
+        detail?: string;
+        url: string;
+    } | null>(null);
+    const [pendingDeleteBusy, setPendingDeleteBusy] = useState(false);
     const editSymptomForm = useForm({
         name: '',
         code: '',
@@ -316,13 +352,19 @@ export default function AdminKeswanIndex({
     const submitAnimalType = (e: FormEvent) => {
         e.preventDefault();
         animalTypeForm.post('/admin/keswan/animal-types', {
+            forceFormData: true,
             preserveScroll: true,
-            onSuccess: () => animalTypeForm.reset(),
+            onSuccess: () => {
+                animalTypeForm.reset();
+                setAnimalImagePreview(null);
+                toast.success('Jenis hewan berhasil ditambahkan.');
+            },
         });
     };
 
     const openEditAnimalType = (a: AnimalType) => {
         setEditingAnimalType(a);
+        setEditAnimalImagePreview(a.image_url ?? null);
         editAnimalTypeForm.setData({
             name: a.name,
             category: a.category || 'ternak',
@@ -330,6 +372,8 @@ export default function AdminKeswanIndex({
             icon: a.icon || 'paw-print',
             sort_order: String(a.sort_order ?? 0),
             is_active: a.is_active,
+            image: null,
+            remove_image: false,
         });
         editAnimalTypeForm.clearErrors();
     };
@@ -337,11 +381,15 @@ export default function AdminKeswanIndex({
     const submitEditAnimalType = (e: FormEvent) => {
         e.preventDefault();
         if (!editingAnimalType) return;
-        editAnimalTypeForm.patch(
+        editAnimalTypeForm.post(
             `/admin/keswan/animal-types/${editingAnimalType.id}`,
             {
+                forceFormData: true,
                 preserveScroll: true,
-                onSuccess: () => setEditingAnimalType(null),
+                onSuccess: () => {
+                    toast.success('Jenis hewan berhasil diperbarui.');
+                    setEditingAnimalType(null);
+                },
             },
         );
     };
@@ -388,7 +436,38 @@ export default function AdminKeswanIndex({
         if (!editingSymptom) return;
         editSymptomForm.patch(`/admin/keswan/symptoms/${editingSymptom.id}`, {
             preserveScroll: true,
-            onSuccess: () => setEditingSymptom(null),
+            onSuccess: () => {
+                toast.success(
+                    `Data "${editSymptomForm.data.name}" berhasil diperbarui.`,
+                );
+                setEditingSymptom(null);
+            },
+            onError: () => {
+                toast.error(
+                    'Gagal memperbarui data. Periksa kembali isian form.',
+                );
+            },
+        });
+    };
+
+    const confirmPendingDelete = () => {
+        if (!pendingDelete) return;
+        const { typeLabel, name, url } = pendingDelete;
+        setPendingDeleteBusy(true);
+        router.delete(url, {
+            preserveScroll: true,
+            onSuccess: () => {
+                toast.success(`${typeLabel} "${name}" berhasil dihapus.`);
+                setPendingDelete(null);
+            },
+            onError: (errors) => {
+                const msg =
+                    (errors as Record<string, string>).delete ||
+                    `Gagal menghapus ${typeLabel.toLowerCase()} "${name}".`;
+                toast.error(msg);
+                setPendingDelete(null);
+            },
+            onFinish: () => setPendingDeleteBusy(false),
         });
     };
 
@@ -731,6 +810,45 @@ export default function AdminKeswanIndex({
                                     </div>
                                 </div>
 
+                                <div className="grid gap-1.5">
+                                    <Label className="text-xs">
+                                        Gambar Jenis Hewan (Opsional — tampil di
+                                        form Cek Keswan)
+                                    </Label>
+                                    <div className="flex flex-wrap items-center gap-3">
+                                        {animalImagePreview && (
+                                            <img
+                                                src={animalImagePreview}
+                                                alt="Preview hewan"
+                                                className="size-14 rounded-xl border border-slate-200 object-cover"
+                                            />
+                                        )}
+                                        <Input
+                                            type="file"
+                                            accept=".jpg,.jpeg,.png,.webp"
+                                            onChange={(e) => {
+                                                const file =
+                                                    e.target.files?.[0] ?? null;
+                                                animalTypeForm.setData(
+                                                    'image',
+                                                    file,
+                                                );
+                                                setAnimalImagePreview(
+                                                    file
+                                                        ? URL.createObjectURL(
+                                                              file,
+                                                          )
+                                                        : null,
+                                                );
+                                            }}
+                                            className="max-w-sm bg-white text-xs"
+                                        />
+                                    </div>
+                                    <InputError
+                                        message={animalTypeForm.errors.image}
+                                    />
+                                </div>
+
                                 <label className="flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-300">
                                     <Checkbox
                                         checked={animalTypeForm.data.is_active}
@@ -764,46 +882,60 @@ export default function AdminKeswanIndex({
                                         key={a.id}
                                         className="flex flex-col justify-between gap-3 rounded-xl border border-slate-200 p-4 sm:flex-row sm:items-center dark:border-border"
                                     >
-                                        <div className="space-y-1">
-                                            <div className="flex flex-wrap items-center gap-2">
-                                                <h4 className="font-bold text-[#0F172A] dark:text-foreground">
-                                                    {a.name}
-                                                </h4>
-                                                <Badge
-                                                    variant="secondary"
-                                                    className="text-[10px] uppercase"
-                                                >
-                                                    {a.category}
-                                                </Badge>
-                                                <Badge
-                                                    variant={
-                                                        a.is_active
-                                                            ? 'success'
-                                                            : 'outline'
-                                                    }
-                                                    className="text-[10px]"
-                                                >
-                                                    {a.is_active
-                                                        ? 'Aktif'
-                                                        : 'Nonaktif'}
-                                                </Badge>
-                                                <Badge
-                                                    variant="info"
-                                                    className="text-[10px]"
-                                                >
-                                                    {a.diseases_count ?? 0}{' '}
-                                                    Penyakit
-                                                </Badge>
-                                            </div>
-                                            {a.description && (
-                                                <p className="text-xs text-slate-600 dark:text-muted-foreground">
-                                                    {a.description}
-                                                </p>
+                                        <div className="flex items-start gap-3.5">
+                                            {a.image_url ? (
+                                                <img
+                                                    src={a.image_url}
+                                                    alt={a.name}
+                                                    className="size-14 shrink-0 rounded-xl border border-slate-200 object-cover"
+                                                />
+                                            ) : (
+                                                <span className="flex size-14 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-400">
+                                                    <PawPrint className="size-6" />
+                                                </span>
                                             )}
-                                            <p className="font-mono text-[11px] text-slate-500">
-                                                Slug: {a.slug} • Urutan:{' '}
-                                                {a.sort_order} • Ikon: {a.icon}
-                                            </p>
+                                            <div className="space-y-1">
+                                                <div className="flex flex-wrap items-center gap-2">
+                                                    <h4 className="font-bold text-[#0F172A] dark:text-foreground">
+                                                        {a.name}
+                                                    </h4>
+                                                    <Badge
+                                                        variant="secondary"
+                                                        className="text-[10px] uppercase"
+                                                    >
+                                                        {a.category}
+                                                    </Badge>
+                                                    <Badge
+                                                        variant={
+                                                            a.is_active
+                                                                ? 'success'
+                                                                : 'outline'
+                                                        }
+                                                        className="text-[10px]"
+                                                    >
+                                                        {a.is_active
+                                                            ? 'Aktif'
+                                                            : 'Nonaktif'}
+                                                    </Badge>
+                                                    <Badge
+                                                        variant="info"
+                                                        className="text-[10px]"
+                                                    >
+                                                        {a.diseases_count ?? 0}{' '}
+                                                        Penyakit
+                                                    </Badge>
+                                                </div>
+                                                {a.description && (
+                                                    <p className="text-xs text-slate-600 dark:text-muted-foreground">
+                                                        {a.description}
+                                                    </p>
+                                                )}
+                                                <p className="font-mono text-[11px] text-slate-500">
+                                                    Slug: {a.slug} • Urutan:{' '}
+                                                    {a.sort_order} • Ikon:{' '}
+                                                    {a.icon}
+                                                </p>
+                                            </div>
                                         </div>
                                         <div className="flex shrink-0 items-center gap-2">
                                             <Button
@@ -822,12 +954,12 @@ export default function AdminKeswanIndex({
                                                 size="sm"
                                                 className="gap-1.5 border-rose-200 text-rose-600 hover:bg-rose-50"
                                                 onClick={() =>
-                                                    router.delete(
-                                                        `/admin/keswan/animal-types/${a.id}`,
-                                                        {
-                                                            preserveScroll: true,
-                                                        },
-                                                    )
+                                                    setPendingDelete({
+                                                        typeLabel: 'Jenis Hewan',
+                                                        name: a.name,
+                                                        detail: `Slug: ${a.slug}. Pastikan jenis hewan ini tidak sedang digunakan pada data penyakit.`,
+                                                        url: `/admin/keswan/animal-types/${a.id}`,
+                                                    })
                                                 }
                                             >
                                                 <Trash2 className="size-3.5" />
@@ -1032,6 +1164,45 @@ export default function AdminKeswanIndex({
                                     </div>
                                 </div>
 
+                                <div className="grid gap-1.5">
+                                    <Label className="text-xs">
+                                        Gambar Jenis Hewan (Opsional — tampil di
+                                        form Cek Keswan)
+                                    </Label>
+                                    <div className="flex flex-wrap items-center gap-3">
+                                        {animalImagePreview && (
+                                            <img
+                                                src={animalImagePreview}
+                                                alt="Preview hewan"
+                                                className="size-14 rounded-xl border border-slate-200 object-cover"
+                                            />
+                                        )}
+                                        <Input
+                                            type="file"
+                                            accept=".jpg,.jpeg,.png,.webp"
+                                            onChange={(e) => {
+                                                const file =
+                                                    e.target.files?.[0] ?? null;
+                                                animalTypeForm.setData(
+                                                    'image',
+                                                    file,
+                                                );
+                                                setAnimalImagePreview(
+                                                    file
+                                                        ? URL.createObjectURL(
+                                                              file,
+                                                          )
+                                                        : null,
+                                                );
+                                            }}
+                                            className="max-w-sm bg-white text-xs"
+                                        />
+                                    </div>
+                                    <InputError
+                                        message={animalTypeForm.errors.image}
+                                    />
+                                </div>
+
                                 <label className="flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-300">
                                     <Checkbox
                                         checked={symptomForm.data.is_active}
@@ -1206,12 +1377,13 @@ export default function AdminKeswanIndex({
                                                     size="sm"
                                                     className="gap-1.5 border-rose-200 text-rose-600 hover:bg-rose-50"
                                                     onClick={() =>
-                                                        router.delete(
-                                                            `/admin/keswan/symptoms/${s.id}`,
-                                                            {
-                                                                preserveScroll: true,
-                                                            },
-                                                        )
+                                                        setPendingDelete({
+                                                            typeLabel:
+                                                                'Gejala / Ciri Kotoran',
+                                                            name: s.name,
+                                                            detail: `Kode: ${s.code}. Relasi gejala ini dengan daftar penyakit dan saran obat terkait akan ikut terlepas.`,
+                                                            url: `/admin/keswan/symptoms/${s.id}`,
+                                                        })
                                                     }
                                                 >
                                                     <Trash2 className="size-3.5" />
@@ -1511,10 +1683,13 @@ export default function AdminKeswanIndex({
                                                             className="size-8 border-rose-200 text-rose-600 hover:bg-rose-50"
                                                             title="Hapus penyakit"
                                                             onClick={() =>
-                                                                router.delete(
-                                                                    `/admin/keswan/diseases/${d.id}`,
+                                                                setPendingDelete(
                                                                     {
-                                                                        preserveScroll: true,
+                                                                        typeLabel:
+                                                                            'Data Penyakit',
+                                                                        name: d.name,
+                                                                        detail: `Hewan: ${d.animal_name}. Seluruh pemetaan gejala & obat pada penyakit ini akan ikut terhapus.`,
+                                                                        url: `/admin/keswan/diseases/${d.id}`,
                                                                     },
                                                                 )
                                                             }
@@ -1705,10 +1880,13 @@ export default function AdminKeswanIndex({
                                                             className="size-8 border-rose-200 text-rose-600 hover:bg-rose-50"
                                                             title="Hapus obat"
                                                             onClick={() =>
-                                                                router.delete(
-                                                                    `/admin/keswan/medicines/${m.id}`,
+                                                                setPendingDelete(
                                                                     {
-                                                                        preserveScroll: true,
+                                                                        typeLabel:
+                                                                            'Master Obat',
+                                                                        name: m.name,
+                                                                        detail: `Kategori: ${m.category}. Relasi obat ini dengan penyakit & gejala akan ikut terlepas.`,
+                                                                        url: `/admin/keswan/medicines/${m.id}`,
                                                                     },
                                                                 )
                                                             }
@@ -1938,10 +2116,13 @@ export default function AdminKeswanIndex({
                                                             className="size-8 border-rose-200 text-rose-600 hover:bg-rose-50"
                                                             title="Hapus artikel"
                                                             onClick={() =>
-                                                                router.delete(
-                                                                    `/admin/keswan/articles/${a.id}`,
+                                                                setPendingDelete(
                                                                     {
-                                                                        preserveScroll: true,
+                                                                        typeLabel:
+                                                                            'Artikel Edukasi',
+                                                                        name: a.title,
+                                                                        detail: `Kategori: ${a.category}. Artikel dan gambar sampulnya akan dihapus permanen.`,
+                                                                        url: `/admin/keswan/articles/${a.id}`,
                                                                     },
                                                                 )
                                                             }
@@ -2175,6 +2356,73 @@ export default function AdminKeswanIndex({
                 </DialogContent>
             </Dialog>
 
+            {/* Modal Verifikasi Hapus Terpadu (Semua Modul Kelola Keswan) */}
+            <Dialog
+                open={Boolean(pendingDelete)}
+                onOpenChange={(open) =>
+                    !open && !pendingDeleteBusy && setPendingDelete(null)
+                }
+            >
+                <DialogContent className="max-w-md rounded-2xl">
+                    <DialogHeader>
+                        <div className="flex items-center gap-3">
+                            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-rose-100 text-rose-600">
+                                <AlertTriangle className="size-5" />
+                            </span>
+                            <div>
+                                <DialogTitle className="text-base font-bold text-[#0F172A] dark:text-white">
+                                    Konfirmasi Hapus {pendingDelete?.typeLabel}
+                                </DialogTitle>
+                                <DialogDescription className="text-xs">
+                                    Tindakan ini tidak dapat dibatalkan.
+                                </DialogDescription>
+                            </div>
+                        </div>
+                    </DialogHeader>
+
+                    {pendingDelete && (
+                        <div className="space-y-2 rounded-xl border border-rose-200/80 bg-rose-50/70 p-3.5 text-xs text-rose-900 dark:border-rose-500/30 dark:bg-rose-950/30 dark:text-rose-200">
+                            <p>
+                                Anda yakin ingin menghapus{' '}
+                                {pendingDelete.typeLabel.toLowerCase()}{' '}
+                                <strong>&ldquo;{pendingDelete.name}&rdquo;</strong>
+                                ?
+                            </p>
+                            {pendingDelete.detail && (
+                                <p className="text-[11px] text-rose-700/90 dark:text-rose-300">
+                                    {pendingDelete.detail}
+                                </p>
+                            )}
+                        </div>
+                    )}
+
+                    <DialogFooter className="gap-2">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            disabled={pendingDeleteBusy}
+                            onClick={() => setPendingDelete(null)}
+                        >
+                            Batal
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="destructive"
+                            disabled={pendingDeleteBusy}
+                            onClick={confirmPendingDelete}
+                            className="gap-1.5"
+                        >
+                            {pendingDeleteBusy ? (
+                                <Spinner className="size-3.5" />
+                            ) : (
+                                <Trash2 className="size-3.5" />
+                            )}
+                            Ya, Hapus Data
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
             {/* ==================== MODAL EDIT JENIS HEWAN ==================== */}
             <Dialog
                 open={Boolean(editingAnimalType)}
@@ -2294,6 +2542,63 @@ export default function AdminKeswanIndex({
                                         e.target.value,
                                     )
                                 }
+                            />
+                        </div>
+
+                        <div className="grid gap-1.5">
+                            <Label className="text-xs">
+                                Gambar Jenis Hewan (PNG/JPG/WEBP, maks. 2 MB)
+                            </Label>
+                            <div className="flex flex-wrap items-center gap-3">
+                                {editAnimalImagePreview && (
+                                    <div className="relative">
+                                        <img
+                                            src={editAnimalImagePreview}
+                                            alt="Preview hewan"
+                                            className="size-16 rounded-xl border border-slate-200 object-cover"
+                                        />
+                                    </div>
+                                )}
+                                <div className="flex flex-1 flex-col gap-1.5">
+                                    <Input
+                                        type="file"
+                                        accept=".jpg,.jpeg,.png,.webp"
+                                        onChange={(e) => {
+                                            const file =
+                                                e.target.files?.[0] ?? null;
+                                            editAnimalTypeForm.setData({
+                                                ...editAnimalTypeForm.data,
+                                                image: file,
+                                                remove_image: false,
+                                            });
+                                            if (file) {
+                                                setEditAnimalImagePreview(
+                                                    URL.createObjectURL(file),
+                                                );
+                                            }
+                                        }}
+                                        className="bg-white text-xs"
+                                    />
+                                    {editAnimalImagePreview && (
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                setEditAnimalImagePreview(null);
+                                                editAnimalTypeForm.setData({
+                                                    ...editAnimalTypeForm.data,
+                                                    image: null,
+                                                    remove_image: true,
+                                                });
+                                            }}
+                                            className="w-fit cursor-pointer text-[11px] font-semibold text-rose-600 hover:underline"
+                                        >
+                                            Hapus Gambar
+                                        </button>
+                                    )}
+                                </div>
+                            </div>
+                            <InputError
+                                message={editAnimalTypeForm.errors.image}
                             />
                         </div>
 

@@ -11,6 +11,10 @@ import {
 } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { BackToTop } from '@/components/back-to-top';
+import {
+    PageTransitionShimmer,
+    usePageTransitionLoading,
+} from '@/components/page-transition-shimmer';
 import { PwaInstallButton } from '@/components/pwa-install-button';
 import { VisitorSurveyPopup } from '@/components/visitor-survey-popup';
 import { cn } from '@/lib/utils';
@@ -59,7 +63,13 @@ export default function PublicLayout({
     activeNav,
     children,
 }: PublicLayoutProps) {
-    const { auth } = usePage().props;
+    const { props, url } = usePage();
+    const { auth, branding } = props;
+    const isTransitioning = usePageTransitionLoading(140);
+    const siteName = branding?.site_name || 'SI Ketan AYU';
+    const siteTagline =
+        branding?.site_tagline || 'Sistem Informasi Ketahanan Pangan Indramayu';
+    const logoUrl = branding?.logo_url || '/images/logo-emblem.png?v=2';
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
     return (
@@ -74,22 +84,22 @@ export default function PublicLayout({
                     >
                         <div className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#1E3EAD] shadow-sm ring-1 ring-white/25">
                             <img
-                                src="/images/logo-emblem.png?v=2"
-                                alt="Logo SI KETAN AYU DKPP Indramayu"
+                                src={logoUrl}
+                                alt={`Logo ${siteName}`}
                                 className="size-full object-cover"
                             />
                         </div>
                         <div className="min-w-0">
                             <div className="flex items-center gap-2">
                                 <span className="truncate text-[15px] font-bold tracking-tight text-white">
-                                    SI Ketan AYU
+                                    {siteName}
                                 </span>
                                 <span className="hidden rounded-full bg-[#F59E0B] px-2 py-0.5 text-[10px] font-bold text-slate-900 sm:inline-flex">
                                     LAYANAN PUBLIK
                                 </span>
                             </div>
                             <p className="hidden truncate text-[11px] text-blue-100/80 sm:block">
-                                Sistem Informasi Ketahanan Pangan Indramayu
+                                {siteTagline}
                             </p>
                         </div>
                     </Link>
@@ -212,7 +222,18 @@ export default function PublicLayout({
             </header>
 
             {/* Page Content */}
-            <div className="flex-1">{children}</div>
+            <div className="flex-1">
+                {isTransitioning ? (
+                    <PageTransitionShimmer variant="public" />
+                ) : (
+                    <div
+                        key={url.split('?')[0]}
+                        className="animate-page-enter"
+                    >
+                        {children}
+                    </div>
+                )}
+            </div>
 
             {/* Consistent Institutional GovTech Footer */}
             <footer className="mt-10 border-t border-white/10 bg-shell text-white">
@@ -224,23 +245,22 @@ export default function PublicLayout({
                             <div className="flex items-center gap-3">
                                 <div className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#1E3EAD] shadow-sm ring-1 ring-white/25">
                                     <img
-                                        src="/images/logo-emblem.png?v=2"
-                                        alt="Logo SI KETAN AYU DKPP Indramayu"
+                                        src={logoUrl}
+                                        alt={`Logo ${siteName}`}
                                         className="size-full object-cover"
                                     />
                                 </div>
                                 <div>
                                     <div className="flex items-center gap-2">
                                         <span className="text-[15px] font-bold tracking-tight text-white">
-                                            SI Ketan AYU
+                                            {siteName}
                                         </span>
                                         <span className="rounded-full bg-[#F59E0B] px-2 py-0.5 text-[10px] font-bold text-slate-900">
                                             PORTAL LAYANAN
                                         </span>
                                     </div>
                                     <p className="text-xs text-blue-200/80">
-                                        Sistem Informasi Ketahanan Pangan
-                                        Indramayu
+                                        {siteTagline}
                                     </p>
                                 </div>
                             </div>

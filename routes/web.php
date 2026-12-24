@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\AccessMatrixController;
 use App\Http\Controllers\Admin\CropMonitoringController;
 use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\KeswanConsultationController;
 use App\Http\Controllers\Admin\KeswanController as AdminKeswanController;
 use App\Http\Controllers\Admin\SpatialMapController;
 use App\Http\Controllers\PublicCropMapController;
@@ -20,6 +21,15 @@ Route::get('/peta-tanam/export-pdf', [PublicCropMapController::class, 'exportPdf
 Route::get('/cek-keswan', [PublicKeswanController::class, 'index'])->name('keswan.index');
 Route::post('/cek-keswan/analyze-photo', [PublicKeswanController::class, 'analyzePhoto'])->name('keswan.analyze-photo');
 Route::post('/cek-keswan/diagnose', [PublicKeswanController::class, 'diagnose'])->name('keswan.diagnose');
+Route::get('/cek-keswan/konsultasi/captcha', [PublicKeswanController::class, 'refreshCaptcha'])
+    ->middleware('throttle:30,1')
+    ->name('keswan.consultation.captcha');
+Route::post('/cek-keswan/konsultasi', [PublicKeswanController::class, 'storeConsultation'])
+    ->middleware('throttle:10,1')
+    ->name('keswan.consultation.store');
+Route::post('/cek-keswan/konsultasi/lacak', [PublicKeswanController::class, 'trackConsultations'])
+    ->middleware('throttle:15,1')
+    ->name('keswan.consultation.track');
 
 Route::post('/visitor-survey', [PublicVisitorController::class, 'store'])
     ->middleware('throttle:20,1')
@@ -98,7 +108,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('admin/keswan/animal-types', [AdminKeswanController::class, 'storeAnimalType'])
         ->middleware('permission:keswan.manage')
         ->name('admin.keswan.animal-types.store');
-    Route::patch('admin/keswan/animal-types/{animalType}', [AdminKeswanController::class, 'updateAnimalType'])
+    Route::match(['post', 'patch'], 'admin/keswan/animal-types/{animalType}', [AdminKeswanController::class, 'updateAnimalType'])
         ->middleware('permission:keswan.manage')
         ->name('admin.keswan.animal-types.update');
     Route::delete('admin/keswan/animal-types/{animalType}', [AdminKeswanController::class, 'destroyAnimalType'])
@@ -152,6 +162,16 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::delete('admin/keswan/articles/{article}', [AdminKeswanController::class, 'destroyArticle'])
         ->middleware('permission:keswan.manage')
         ->name('admin.keswan.articles.destroy');
+
+    Route::get('admin/keswan/konsultasi', [KeswanConsultationController::class, 'index'])
+        ->middleware('permission:keswan_consultation.view')
+        ->name('admin.keswan.consultations.index');
+    Route::patch('admin/keswan/konsultasi/{consultation}/reply', [KeswanConsultationController::class, 'reply'])
+        ->middleware('permission:keswan_consultation.reply')
+        ->name('admin.keswan.consultations.reply');
+    Route::delete('admin/keswan/konsultasi/{consultation}', [KeswanConsultationController::class, 'destroy'])
+        ->middleware('permission:keswan_consultation.reply')
+        ->name('admin.keswan.consultations.destroy');
 
     Route::get('admin/hak-akses', [AccessMatrixController::class, 'index'])
         ->middleware('permission:access_matrix.view')

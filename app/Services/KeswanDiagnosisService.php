@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\AnimalType;
 use App\Models\Disease;
 use App\Models\KeswanCheckLog;
+use App\Models\SiteSetting;
 use App\Models\Symptom;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
@@ -33,16 +34,19 @@ class KeswanDiagnosisService
         ?AnimalType $animalType,
         Collection $stoolSymptoms,
     ): array {
-        $apiKey = (string) config('services.gemini.key', '');
-        $model = (string) config('services.gemini.model', 'gemini-2.0-flash');
+        $llm = SiteSetting::getLlmConfig();
+        $apiKey = $llm['api_key'];
+        $provider = $llm['provider'];
+        $model = $llm['model'];
+        $baseUrl = $llm['base_url'];
 
-        if ($apiKey === '') {
+        if (! $llm['enabled'] || $apiKey === '') {
             return [
                 'mode' => 'visual_picker_fallback',
                 'ai_available' => false,
                 'detected_symptom_ids' => [],
                 'detected_codes' => [],
-                'visual_summary' => 'Foto kotoran berhasil dimuat untuk referensi visual. Layanan Vision AI belum dikonfigurasi pada server ini, silakan pilih ciri kotoran yang paling mirip pada Visual Picker di bawah.',
+                'visual_summary' => 'Foto kotoran berhasil dimuat untuk referensi visual. Layanan Vision AI belum diaktifkan pada pengaturan admin, silakan pilih ciri kotoran yang paling mirip pada Visual Picker di bawah.',
                 'message' => 'Foto berhasil diunggah. Lanjutkan dengan memilih ciri kotoran pada Visual Picker.',
             ];
         }
@@ -77,34 +81,73 @@ Aturan ketat:
 4. Jangan memberikan resep obat atau diagnosis pasti pada visual_summary.
 PROMPT;
 
-            $endpoint = "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent?key={$apiKey}";
+            if ($provider === 'gemini') {
+                $endpoint = "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent?key={$apiKey}";
 
-            $response = Http::timeout(20)->post($endpoint, [
-                'contents' => [
-                    [
-                        'parts' => [
-                            ['text' => $prompt],
-                            [
-                                'inline_data' => [
-                                    'mime_type' => $mimeType,
-                                    'data' => $base64Image,
+                $response = Http::timeout(25)->post($endpoint, [
+                    'contents' => [
+                        [
+                            'parts' => [
+                                ['text' => $prompt],
+                                [
+                                    'inline_data' => [
+                                        'mime_type' => $mimeType,
+                                        'data' => $base64Image,
+                                    ],
                                 ],
                             ],
                         ],
                     ],
-                ],
-                'generationConfig' => [
-                    'responseMimeType' => 'application/json',
-                    'temperature' => 0.1,
-                ],
-            ]);
+                    'generationConfig' => [
+                        'responseMimeType' => 'application/json',
+                        'temperature' => 0.1,
+                    ],
+                ]);
 
-            if (! $response->successful()) {
-                throw new \RuntimeException('HTTP '.$response->status());
+                if (! $response->successful()) {
+                    throw new \RuntimeException('HTTP '.$response->status());
+                }
+
+                $rawText = (string) data_get($response->json(), 'candidates.0.content.parts.0.text', '');
+            } else {
+                $chatUrl = match ($provider) {
+                    'openrouter' => 'https://openrouter.ai/api/v1/chat/completions',
+                    'custom' => rtrim($baseUrl ?: 'https://api.openai.com/v1', '/').'/chat/completions',
+                    default => 'https://api.openai.com/v1/chat/completions',
+                };
+
+                $response = Http::timeout(25)
+                    ->withToken($apiKey)
+                    ->post($chatUrl, [
+                        'model' => $model,
+                        'temperature' => 0.1,
+                        'response_format' => ['type' => 'json_object'],
+                        'messages' => [
+                            [
+                                'role' => 'user',
+                                'content' => [
+                                    ['type' => 'text', 'text' => $prompt],
+                                    [
+                                        'type' => 'image_url',
+                                        'image_url' => [
+                                            'url' => "data:{$mimeType};base64,{$base64Image}",
+                                        ],
+                                    ],
+                                ],
+                            ],
+                        ],
+                    ]);
+
+                if (! $response->successful()) {
+                    throw new \RuntimeException('HTTP '.$response->status());
+                }
+
+                $rawText = (string) data_get($response->json(), 'choices.0.message.content', '');
             }
 
-            $rawText = (string) data_get($response->json(), 'candidates.0.content.parts.0.text', '');
-            $parsed = json_decode($rawText, true);
+            // Strip optional markdown code fences if a provider wraps JSON
+            $cleanJson = preg_replace('/^```(?:json)?\s*|\s*```$/m', '', trim($rawText)) ?? trim($rawText);
+            $parsed = json_decode($cleanJson, true);
 
             if (! is_array($parsed)) {
                 throw new \RuntimeException('Respons AI bukan JSON valid.');

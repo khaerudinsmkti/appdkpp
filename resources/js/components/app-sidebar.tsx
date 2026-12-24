@@ -5,9 +5,12 @@ import {
     ChevronDown,
     ChevronRight,
     ClipboardList,
+    Cpu,
+    ImageIcon,
     KeyRound,
     Layers,
     type LucideIcon,
+    MessageSquareHeart,
     Palette,
     PanelLeftClose,
     PanelLeftOpen,
@@ -40,6 +43,7 @@ type SidebarSubItem = {
     title: string;
     href: NonNullable<InertiaLinkProps['href']>;
     icon: LucideIcon;
+    permission?: string;
 };
 
 type SidebarMenuLink = {
@@ -76,32 +80,42 @@ const navigationItems: SidebarMenuLink[] = [
         title: 'Kelola Keswan',
         icon: Stethoscope,
         chipClass: 'bg-amber-400/20 text-amber-300',
-        permission: 'keswan.view',
         children: [
             {
                 title: 'Jenis Hewan',
                 href: '/admin/keswan/jenis-hewan',
                 icon: PawPrint,
+                permission: 'keswan.view',
             },
             {
                 title: 'Gejala & Ciri Kotoran',
                 href: '/admin/keswan/gejala',
                 icon: ClipboardList,
+                permission: 'keswan.view',
             },
             {
                 title: 'Data Penyakit',
                 href: '/admin/keswan/penyakit',
                 icon: Activity,
+                permission: 'keswan.view',
             },
             {
                 title: 'Master Obat',
                 href: '/admin/keswan/obat',
                 icon: Pill,
+                permission: 'keswan.view',
             },
             {
                 title: 'Artikel Edukasi',
                 href: '/admin/keswan/artikel',
                 icon: BookOpen,
+                permission: 'keswan.view',
+            },
+            {
+                title: 'Konsultasi Dokter',
+                href: '/admin/keswan/konsultasi',
+                icon: MessageSquareHeart,
+                permission: 'keswan_consultation.view',
             },
         ],
     },
@@ -132,12 +146,28 @@ const navigationItems: SidebarMenuLink[] = [
                 href: editAppearance(),
                 icon: Palette,
             },
+            {
+                title: 'Logo & Favicon',
+                href: '/settings/branding',
+                icon: ImageIcon,
+                permission: 'branding.manage',
+            },
+            {
+                title: 'API LLM (Vision AI)',
+                href: '/settings/llm-api',
+                icon: Cpu,
+                permission: 'llm_api.manage',
+            },
         ],
     },
 ];
 
 export function AppSidebar() {
-    const { auth } = usePage().props;
+    const { auth, branding } = usePage().props;
+    const siteName = branding?.site_name || 'SI Ketan AYU';
+    const siteTagline =
+        branding?.site_tagline || 'Sistem Informasi Ketahanan Pangan Indramayu';
+    const logoUrl = branding?.logo_url || '/images/logo-emblem.png?v=2';
     const { state, isMobile, toggleSidebar, setOpenMobile } = useSidebar();
     const { isCurrentOrParentUrl } = useCurrentUrl();
     const [searchQuery, setSearchQuery] = useState('');
@@ -154,12 +184,15 @@ export function AppSidebar() {
         isCurrentOrParentUrl('/admin/keswan/gejala') ||
         isCurrentOrParentUrl('/admin/keswan/penyakit') ||
         isCurrentOrParentUrl('/admin/keswan/obat') ||
-        isCurrentOrParentUrl('/admin/keswan/artikel');
+        isCurrentOrParentUrl('/admin/keswan/artikel') ||
+        isCurrentOrParentUrl('/admin/keswan/konsultasi');
 
     const hasActiveSettings =
         isCurrentOrParentUrl(editProfile()) ||
         isCurrentOrParentUrl(editSecurity()) ||
-        isCurrentOrParentUrl(editAppearance());
+        isCurrentOrParentUrl(editAppearance()) ||
+        isCurrentOrParentUrl('/settings/branding') ||
+        isCurrentOrParentUrl('/settings/llm-api');
 
     const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({
         'Kelola Keswan': hasActiveKeswan,
@@ -199,9 +232,19 @@ export function AppSidebar() {
     }, [isCollapsed, toggleSidebar]);
 
     const filteredItems = useMemo(() => {
-        const permittedItems = navigationItems.filter((item) =>
-            hasPermission(item.permission),
-        );
+        const permittedItems = navigationItems
+            .filter((item) => hasPermission(item.permission))
+            .map((item) =>
+                item.children
+                    ? {
+                          ...item,
+                          children: item.children.filter((child) =>
+                              hasPermission(child.permission),
+                          ),
+                      }
+                    : item,
+            )
+            .filter((item) => !item.children || item.children.length > 0);
         const q = searchQuery.trim().toLowerCase();
         if (!q) return permittedItems;
 
@@ -250,18 +293,18 @@ export function AppSidebar() {
                     >
                         <div className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#1E3EAD] shadow-sm ring-1 ring-white/25">
                             <img
-                                src="/images/logo-emblem.png?v=2"
-                                alt="Logo SI KETAN AYU"
+                                src={logoUrl}
+                                alt={`Logo ${siteName}`}
                                 className="size-full object-cover"
                             />
                         </div>
                         {!isCollapsed && (
                             <div className="min-w-0">
                                 <span className="block truncate text-[15px] leading-tight font-bold tracking-tight text-white">
-                                    SI Ketan AYU
+                                    {siteName}
                                 </span>
                                 <span className="mt-0.5 block truncate text-[10px] leading-tight text-blue-100/75">
-                                    Sistem Informasi Ketahanan Pangan Indramayu
+                                    {siteTagline}
                                 </span>
                             </div>
                         )}

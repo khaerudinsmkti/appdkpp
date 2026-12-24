@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\CropCommodity;
+use App\Models\SiteSetting;
 use App\Models\VillageCropReport;
 use App\Services\IndramayuVillageGeoService;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -389,7 +390,7 @@ class PublicCropMapController extends Controller
 
         @ini_set('memory_limit', '256M');
 
-        $logoPath = public_path('images/logo-emblem.png');
+        $logoPath = SiteSetting::getLogoFilesystemPath();
         $logoDataUri = is_file($logoPath)
             ? 'data:image/png;base64,'.base64_encode((string) file_get_contents($logoPath))
             : null;

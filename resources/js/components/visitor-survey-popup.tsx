@@ -1,3 +1,4 @@
+import { usePage } from '@inertiajs/react';
 import {
     Briefcase,
     Building2,
@@ -85,6 +86,12 @@ const VISITOR_OPTIONS: VisitorOption[] = [
 ];
 
 export function VisitorSurveyPopup() {
+    const { branding } = usePage().props;
+    const siteName = branding?.site_name || 'SI Ketan AYU';
+    const siteTagline =
+        branding?.site_tagline || 'Sistem Informasi Ketahanan Pangan Indramayu';
+    const logoUrl = branding?.logo_url || '/images/logo-emblem.png?v=2';
+
     const [open, setOpen] = useState(false);
     const [selectedKey, setSelectedKey] = useState<string | null>(null);
     const [customText, setCustomText] = useState('');
@@ -171,19 +178,18 @@ export function VisitorSurveyPopup() {
                     <div className="flex items-center gap-3">
                         <div className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#1E3EAD] shadow-sm ring-1 ring-white/25">
                             <img
-                                src="/images/logo-emblem.png?v=2"
-                                alt="Logo SI KETAN AYU"
+                                src={logoUrl}
+                                alt={`Logo ${siteName}`}
                                 className="size-full object-cover"
                             />
                         </div>
                         <DialogHeader className="text-left">
                             <DialogTitle className="text-base font-bold text-white">
-                                SI Ketan AYU
+                                {siteName}
                             </DialogTitle>
                             <DialogDescription className="text-xs text-blue-100">
-                                Sistem Informasi Ketahanan Pangan Indramayu —
-                                pilih asal/profesi Anda untuk melanjutkan (1
-                                klik, tanpa data pribadi).
+                                {siteTagline} — pilih asal/profesi Anda untuk
+                                melanjutkan (1 klik, tanpa data pribadi).
                             </DialogDescription>
                         </DialogHeader>
                     </div>

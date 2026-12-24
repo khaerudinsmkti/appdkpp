@@ -9,6 +9,7 @@ import {
     ChevronLeft,
     ChevronRight,
     HeartPulse,
+    MessageSquareHeart,
     Pill,
     RotateCcw,
     ShieldAlert,
@@ -19,6 +20,10 @@ import {
     X,
 } from 'lucide-react';
 import { type ChangeEvent, useMemo, useRef, useState } from 'react';
+import {
+    type ConsultationPrefill,
+    KeswanConsultationSection,
+} from '@/components/keswan-consultation-section';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -38,6 +43,7 @@ interface AnimalTypeItem {
     category: string;
     description: string | null;
     icon: string;
+    image_url?: string | null;
 }
 
 interface SymptomItem {
@@ -125,12 +131,16 @@ interface CekKeswanProps {
     animalTypes: AnimalTypeItem[];
     symptoms: SymptomItem[];
     articles: ArticleItem[];
+    kecamatanList: string[];
+    villagesByKecamatan: Record<string, Array<{ desa: string; luas_ha: number }>>;
+    initialCaptchaQuestion: string;
     aiEnabled: boolean;
     stats: {
         totalAnimals: number;
         totalDiseases: number;
         totalMedicines: number;
         totalChecks: number;
+        totalConsultations?: number;
     };
 }
 
@@ -155,9 +165,14 @@ export default function CekKeswan({
     animalTypes,
     symptoms,
     articles,
+    kecamatanList,
+    villagesByKecamatan,
+    initialCaptchaQuestion,
     aiEnabled,
     stats,
 }: CekKeswanProps) {
+    const [consultationPrefill, setConsultationPrefill] =
+        useState<ConsultationPrefill | null>(null);
     // Article filter & reader modal
     const [articleCategory, setArticleCategory] = useState<string>('ALL');
     const [activeArticle, setActiveArticle] = useState<ArticleItem | null>(
@@ -719,6 +734,16 @@ export default function CekKeswan({
                             ))}
                         </div>
                     </section>
+
+                    {/* ==================== KONSULTASI DOKTER HEWAN & LACAK WA ==================== */}
+                    <KeswanConsultationSection
+                        animalTypes={animalTypes}
+                        kecamatanList={kecamatanList}
+                        villagesByKecamatan={villagesByKecamatan}
+                        initialCaptchaQuestion={initialCaptchaQuestion}
+                        prefill={consultationPrefill}
+                        onPrefillConsumed={() => setConsultationPrefill(null)}
+                    />
                 </main>
             </PublicLayout>
 
@@ -842,15 +867,33 @@ export default function CekKeswan({
                                                         : 'border-slate-200 bg-white hover:border-blue-200 hover:bg-slate-50 dark:border-border dark:bg-card'
                                                 }`}
                                             >
-                                                <span
-                                                    className={`flex size-10 shrink-0 items-center justify-center rounded-xl ${
-                                                        active
-                                                            ? 'bg-primary text-white'
-                                                            : 'bg-slate-100 text-slate-600 dark:bg-secondary'
-                                                    }`}
-                                                >
-                                                    <Activity className="size-5" />
-                                                </span>
+                                                {animal.image_url ? (
+                                                    <div
+                                                        className={`size-14 shrink-0 overflow-hidden rounded-xl border shadow-2xs ${
+                                                            active
+                                                                ? 'border-primary ring-2 ring-primary/25'
+                                                                : 'border-slate-200 dark:border-border'
+                                                        }`}
+                                                    >
+                                                        <img
+                                                            src={
+                                                                animal.image_url
+                                                            }
+                                                            alt={animal.name}
+                                                            className="size-full object-cover"
+                                                        />
+                                                    </div>
+                                                ) : (
+                                                    <span
+                                                        className={`flex size-12 shrink-0 items-center justify-center rounded-xl ${
+                                                            active
+                                                                ? 'bg-primary text-white'
+                                                                : 'bg-slate-100 text-slate-600 dark:bg-secondary'
+                                                        }`}
+                                                    >
+                                                        <Activity className="size-5" />
+                                                    </span>
+                                                )}
                                                 <div className="min-w-0">
                                                     <p className="text-sm font-bold text-[#0F172A] dark:text-foreground">
                                                         {animal.name}
@@ -1523,12 +1566,46 @@ export default function CekKeswan({
                             )}
 
                             {step === 4 && (
-                                <Button
-                                    type="button"
-                                    onClick={() => setWizardOpen(false)}
-                                >
-                                    Selesai
-                                </Button>
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        className="gap-1.5 border-blue-200 text-primary hover:bg-[#EAF4FF]"
+                                        onClick={() => {
+                                            const selectedNames =
+                                                diagnosisResult?.selected_symptoms
+                                                    ?.map((s) => s.name)
+                                                    .join(', ') ?? '';
+                                            const topDisease =
+                                                diagnosisResult?.results?.[0]
+                                                    ?.name;
+                                            const draft = `Halo Dokter, saya baru melakukan Cek Keswan untuk ${diagnosisResult?.animal?.name ?? 'hewan saya'}. Gejala yang terdeteksi: ${selectedNames || '-'}.${topDisease ? ` Hasil perkiraan awal: ${topDisease}.` : ''} Mohon arahan penanganan lebih lanjut.`;
+                                            setConsultationPrefill({
+                                                animalTypeId: selectedAnimalId,
+                                                question: draft,
+                                            });
+                                            setWizardOpen(false);
+                                            setTimeout(() => {
+                                                document
+                                                    .getElementById(
+                                                        'konsultasi-dokter',
+                                                    )
+                                                    ?.scrollIntoView({
+                                                        behavior: 'smooth',
+                                                    });
+                                            }, 150);
+                                        }}
+                                    >
+                                        <MessageSquareHeart className="size-4" />
+                                        Tanya Dokter Hewan
+                                    </Button>
+                                    <Button
+                                        type="button"
+                                        onClick={() => setWizardOpen(false)}
+                                    >
+                                        Selesai
+                                    </Button>
+                                </div>
                             )}
                         </div>
                     </div>

@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Controllers\Settings\BrandingController;
+use App\Http\Controllers\Settings\LlmApiController;
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\SecurityController;
 use Illuminate\Auth\Middleware\RequirePassword;
@@ -24,6 +26,26 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->name('user-password.update');
 
     Route::inertia('settings/appearance', 'settings/appearance')->name('appearance.edit');
+
+    Route::get('settings/branding', [BrandingController::class, 'edit'])
+        ->middleware('permission:branding.manage')
+        ->name('branding.edit');
+    Route::post('settings/branding', [BrandingController::class, 'update'])
+        ->middleware('permission:branding.manage')
+        ->name('branding.update');
+    Route::post('settings/branding/reset', [BrandingController::class, 'reset'])
+        ->middleware('permission:branding.manage')
+        ->name('branding.reset');
+
+    Route::get('settings/llm-api', [LlmApiController::class, 'edit'])
+        ->middleware('permission:llm_api.manage')
+        ->name('llm-api.edit');
+    Route::post('settings/llm-api', [LlmApiController::class, 'update'])
+        ->middleware('permission:llm_api.manage')
+        ->name('llm-api.update');
+    Route::post('settings/llm-api/test', [LlmApiController::class, 'testConnection'])
+        ->middleware('permission:llm_api.manage')
+        ->name('llm-api.test');
 });
 
 Route::get('.well-known/passkey-endpoints', function () {

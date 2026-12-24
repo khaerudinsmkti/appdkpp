@@ -137,6 +137,7 @@ class KeswanController extends Controller
             'icon' => ['nullable', 'string', 'max:40'],
             'sort_order' => ['nullable', 'integer', 'min:0', 'max:9999'],
             'is_active' => ['boolean'],
+            'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
         ]);
 
         $baseSlug = Str::slug($validated['name']);
@@ -144,12 +145,18 @@ class KeswanController extends Controller
             ? $baseSlug.'-'.Str::lower(Str::random(4))
             : $baseSlug;
 
+        $imagePath = null;
+        if ($request->hasFile('image')) {
+            $imagePath = $request->file('image')->store('keswan-animals', 'public');
+        }
+
         AnimalType::create([
             'slug' => $slug,
             'name' => $validated['name'],
             'category' => $validated['category'],
             'description' => $validated['description'] ?? null,
             'icon' => $validated['icon'] ?: 'paw-print',
+            'image_path' => $imagePath,
             'sort_order' => (int) ($validated['sort_order'] ?? ((int) AnimalType::max('sort_order') + 1)),
             'is_active' => (bool) ($validated['is_active'] ?? true),
         ]);
@@ -166,13 +173,28 @@ class KeswanController extends Controller
             'icon' => ['nullable', 'string', 'max:40'],
             'sort_order' => ['nullable', 'integer', 'min:0', 'max:9999'],
             'is_active' => ['boolean'],
+            'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'remove_image' => ['boolean'],
         ]);
+
+        $imagePath = $animalType->image_path;
+        if (! empty($validated['remove_image']) && $imagePath) {
+            Storage::disk('public')->delete($imagePath);
+            $imagePath = null;
+        }
+        if ($request->hasFile('image')) {
+            if ($imagePath) {
+                Storage::disk('public')->delete($imagePath);
+            }
+            $imagePath = $request->file('image')->store('keswan-animals', 'public');
+        }
 
         $animalType->update([
             'name' => $validated['name'],
             'category' => $validated['category'],
             'description' => $validated['description'] ?? null,
             'icon' => $validated['icon'] ?: 'paw-print',
+            'image_path' => $imagePath,
             'sort_order' => (int) ($validated['sort_order'] ?? $animalType->sort_order),
             'is_active' => (bool) ($validated['is_active'] ?? true),
         ]);
@@ -183,7 +205,13 @@ class KeswanController extends Controller
     public function destroyAnimalType(AnimalType $animalType): RedirectResponse
     {
         if ($animalType->diseases()->exists()) {
-            return back()->with('error', 'Jenis hewan tidak dapat dihapus karena masih digunakan oleh data penyakit.');
+            return back()->withErrors([
+                'delete' => 'Jenis hewan tidak dapat dihapus karena masih digunakan oleh data penyakit.',
+            ]);
+        }
+
+        if ($animalType->image_path) {
+            Storage::disk('public')->delete($animalType->image_path);
         }
 
         $animalType->delete();
@@ -269,10 +297,8 @@ class KeswanController extends Controller
 
     public function destroySymptom(Symptom $symptom): RedirectResponse
     {
-        if ($symptom->diseases()->exists()) {
-            return back()->with('error', 'Gejala tidak dapat dihapus karena masih digunakan oleh data penyakit.');
-        }
-
+        $symptom->diseases()->detach();
+        $symptom->medicines()->detach();
         $symptom->delete();
 
         return back()->with('success', 'Gejala & ciri kotoran berhasil dihapus.');

@@ -1,14 +1,22 @@
+import { usePage } from '@inertiajs/react';
+
 export default function AppLogo({
     inverted = false,
 }: {
     inverted?: boolean;
 }) {
+    const { branding } = usePage().props;
+    const siteName = branding?.site_name || 'SI Ketan AYU';
+    const siteTagline =
+        branding?.site_tagline || 'Sistem Informasi Ketahanan Pangan Indramayu';
+    const logoUrl = branding?.logo_url || '/images/logo-emblem.png?v=2';
+
     return (
         <div className="flex min-w-0 items-center gap-3">
             <div className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#1E3EAD] shadow-sm ring-1 ring-white/20">
                 <img
-                    src="/images/logo-emblem.png?v=2"
-                    alt="Logo SI Ketan AYU"
+                    src={logoUrl}
+                    alt={`Logo ${siteName}`}
                     className="size-full object-cover"
                 />
             </div>
@@ -20,7 +28,7 @@ export default function AppLogo({
                             : 'block truncate text-[15px] leading-tight font-bold tracking-tight text-[#1E293B] dark:text-foreground'
                     }
                 >
-                    SI Ketan AYU
+                    {siteName}
                 </span>
                 <span
                     className={
@@ -29,7 +37,7 @@ export default function AppLogo({
                             : 'block truncate text-[10px] leading-tight text-slate-500 dark:text-muted-foreground'
                     }
                 >
-                    Sistem Informasi Ketahanan Pangan Indramayu
+                    {siteTagline}
                 </span>
             </div>
         </div>

@@ -1,4 +1,4 @@
-import { Link } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import { home } from '@/routes';
 import type { AuthLayoutProps } from '@/types';
 
@@ -7,6 +7,12 @@ export default function AuthSimpleLayout({
     title,
     description,
 }: AuthLayoutProps) {
+    const { branding } = usePage().props;
+    const siteName = branding?.site_name || 'SI Ketan AYU';
+    const siteTagline =
+        branding?.site_tagline || 'Sistem Informasi Ketahanan Pangan Indramayu';
+    const logoUrl = branding?.logo_url || '/images/logo-emblem.png?v=2';
+
     return (
         <div className="relative flex min-h-[100dvh] flex-col items-center justify-center overflow-hidden bg-shell p-4 sm:p-6 md:p-10">
             <div className="animate-material-in relative z-10 w-full max-w-md">
@@ -19,17 +25,17 @@ export default function AuthSimpleLayout({
                         >
                             <div className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#1E3EAD] shadow-sm ring-1 ring-white/25">
                                 <img
-                                    src="/images/logo-emblem.png?v=2"
-                                    alt="Logo SI Ketan AYU"
+                                    src={logoUrl}
+                                    alt={`Logo ${siteName}`}
                                     className="size-full object-cover"
                                 />
                             </div>
                             <div className="min-w-0">
                                 <span className="block truncate text-sm leading-tight font-bold tracking-tight">
-                                    SI Ketan AYU
+                                    {siteName}
                                 </span>
                                 <span className="block truncate text-[10px] leading-tight text-blue-100/85">
-                                    Sistem Informasi Ketahanan Pangan Indramayu
+                                    {siteTagline}
                                 </span>
                             </div>
                         </Link>

@@ -61,6 +61,18 @@ class AccessMatrixSeeder extends Seeder
                 'module' => 'Kesehatan Hewan',
                 'description' => 'Menambah dan menghapus data penyakit, master obat, serta artikel edukasi.',
             ],
+            [
+                'slug' => 'keswan_consultation.view',
+                'name' => 'Lihat Konsultasi Dokter Hewan',
+                'module' => 'Kesehatan Hewan',
+                'description' => 'Melihat antrean pertanyaan konsultasi masyarakat & foto hewan.',
+            ],
+            [
+                'slug' => 'keswan_consultation.reply',
+                'name' => 'Jawab & Kelola Konsultasi Dokter Hewan',
+                'module' => 'Kesehatan Hewan',
+                'description' => 'Membalas pertanyaan konsultasi, mengubah status, dan menghapus konsultasi.',
+            ],
 
             // Matriks Hak Akses & Pengguna
             [
@@ -80,6 +92,20 @@ class AccessMatrixSeeder extends Seeder
                 'name' => 'Tambah Akun Operator / Admin',
                 'module' => 'Hak Akses & Pengguna',
                 'description' => 'Membuat akun admin/operator internal baru karena registrasi publik dinonaktifkan.',
+            ],
+
+            // Pengaturan Sistem
+            [
+                'slug' => 'branding.manage',
+                'name' => 'Kelola Logo & Favicon Aplikasi',
+                'module' => 'Pengaturan Sistem',
+                'description' => 'Mengubah logo aplikasi, favicon browser, nama, dan subjudul aplikasi.',
+            ],
+            [
+                'slug' => 'llm_api.manage',
+                'name' => 'Kelola API LLM (Vision AI Keswan)',
+                'module' => 'Pengaturan Sistem',
+                'description' => 'Mengatur provider, model, dan kode API LLM terenkripsi untuk analisis foto kotoran hewan.',
             ],
         ];
 
@@ -113,9 +139,26 @@ class AccessMatrixSeeder extends Seeder
             ],
             'admin_keswan' => [
                 'name' => 'Admin Keswan',
-                'description' => 'Mengelola data penyakit hewan, master obat, dan artikel edukasi Keswan.',
+                'description' => 'Mengelola data penyakit hewan, master obat, artikel edukasi, konsultasi, dan API LLM Keswan.',
                 'is_system' => true,
-                'permissions' => ['dashboard.view', 'keswan.view', 'keswan.manage'],
+                'permissions' => [
+                    'dashboard.view',
+                    'keswan.view',
+                    'keswan.manage',
+                    'keswan_consultation.view',
+                    'keswan_consultation.reply',
+                    'llm_api.manage',
+                ],
+            ],
+            'dokter_hewan' => [
+                'name' => 'Dokter Hewan',
+                'description' => 'Meninjau dan menjawab pertanyaan konsultasi kesehatan hewan dari masyarakat.',
+                'is_system' => true,
+                'permissions' => [
+                    'dashboard.view',
+                    'keswan_consultation.view',
+                    'keswan_consultation.reply',
+                ],
             ],
             'operator' => [
                 'name' => 'Operator / Verifikator',
