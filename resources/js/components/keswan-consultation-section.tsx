@@ -1,14 +1,18 @@
 import {
     AlertTriangle,
+    Camera,
     CheckCircle2,
+    ChevronUp,
     Clock,
     Copy,
     ImagePlus,
     MessageSquareHeart,
+    MessageSquarePlus,
     RotateCcw,
     Search,
     Send,
     ShieldCheck,
+    Sparkles,
     Stethoscope,
     X,
 } from 'lucide-react';
@@ -71,6 +75,7 @@ export function KeswanConsultationSection({
     onPrefillConsumed,
 }: KeswanConsultationSectionProps) {
     const [activeTab, setActiveTab] = useState<'create' | 'track'>('create');
+    const [formExpanded, setFormExpanded] = useState(false);
 
     // Create form states
     const defaultKec = kecamatanList[0] ?? '';
@@ -118,6 +123,7 @@ export function KeswanConsultationSection({
     useEffect(() => {
         if (!prefill) return;
         setActiveTab('create');
+        setFormExpanded(true);
         if (prefill.animalTypeId) {
             setAnimalTypeId(String(prefill.animalTypeId));
         }
@@ -214,6 +220,7 @@ export function KeswanConsultationSection({
                 ticket_code: data.consultation.ticket_code,
                 whatsapp_number: data.consultation.whatsapp_number,
             });
+            setFormExpanded(false);
             setTrackWa(whatsappNumber.trim());
             setQuestion('');
             setPhotoFiles([]);
@@ -317,8 +324,138 @@ export function KeswanConsultationSection({
 
             <div className="p-5 sm:p-6">
                 {/* ==================== TAB 1: BUAT PERTANYAAN ==================== */}
-                {activeTab === 'create' && (
+                {activeTab === 'create' && !formExpanded && (
                     <div className="space-y-5">
+                        {createdTicket && (
+                            <div className="flex flex-col justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 sm:flex-row sm:items-center">
+                                <div className="flex items-start gap-3">
+                                    <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-emerald-600" />
+                                    <div className="space-y-0.5 text-xs text-emerald-900">
+                                        <p className="font-bold">
+                                            Pertanyaan Konsultasi Berhasil
+                                            Dikirim!
+                                        </p>
+                                        <p>
+                                            Kode Tiket:{' '}
+                                            <code className="rounded bg-white px-2 py-0.5 font-mono font-bold text-emerald-800">
+                                                {createdTicket.ticket_code}
+                                            </code>{' '}
+                                            — Simpan nomor WhatsApp Anda untuk
+                                            mengecek jawaban dokter hewan.
+                                        </p>
+                                    </div>
+                                </div>
+                                <div className="flex shrink-0 items-center gap-2">
+                                    <Button
+                                        type="button"
+                                        size="sm"
+                                        variant="outline"
+                                        className="h-8 gap-1.5 rounded-lg bg-white text-xs"
+                                        onClick={() => {
+                                            void navigator.clipboard.writeText(
+                                                createdTicket.ticket_code,
+                                            );
+                                            toast.success(
+                                                'Kode tiket disalin.',
+                                            );
+                                        }}
+                                    >
+                                        <Copy className="size-3.5" />
+                                        Salin Tiket
+                                    </Button>
+                                    <Button
+                                        type="button"
+                                        size="sm"
+                                        className="h-8 gap-1.5 rounded-lg text-xs"
+                                        onClick={() => {
+                                            setActiveTab('track');
+                                            void runTrack(
+                                                createdTicket.whatsapp_number,
+                                            );
+                                        }}
+                                    >
+                                        <Search className="size-3.5" />
+                                        Lihat Riwayat Saya
+                                    </Button>
+                                </div>
+                            </div>
+                        )}
+
+                        <div className="relative overflow-hidden rounded-2xl border border-blue-200/80 bg-gradient-to-br from-[#EAF4FF]/80 via-white to-amber-50/70 p-5 sm:p-7 dark:border-primary/30 dark:from-primary/15 dark:via-card dark:to-amber-950/20">
+                            <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
+                                <div className="max-w-xl space-y-3">
+                                    <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-white px-3 py-1 text-[11px] font-bold text-[#0A4785] shadow-2xs dark:border-primary/30 dark:bg-secondary dark:text-sky-300">
+                                        <Sparkles className="size-3.5 text-amber-500" />
+                                        Layanan Konsultasi Gratis • DKPP
+                                        Indramayu
+                                    </span>
+                                    <h3 className="text-lg font-extrabold tracking-tight text-[#0F172A] sm:text-xl dark:text-white">
+                                        Butuh Saran Langsung dari Dokter Hewan?
+                                    </h3>
+                                    <p className="text-xs leading-relaxed text-slate-600 sm:text-sm dark:text-slate-300">
+                                        Sampaikan keluhan, gejala fisik, atau
+                                        unggah foto kondisi hewan peliharaan
+                                        maupun ternak Anda. Tim Dokter Hewan
+                                        DKPP siap meninjau dan memberikan arahan
+                                        penanganan.
+                                    </p>
+
+                                    <div className="grid grid-cols-1 gap-2.5 pt-1 sm:grid-cols-3">
+                                        <div className="flex items-center gap-2 rounded-xl border border-slate-200/80 bg-white/90 px-3 py-2 text-[11px] font-semibold text-slate-700 dark:border-border dark:bg-secondary/60 dark:text-slate-200">
+                                            <Stethoscope className="size-4 shrink-0 text-[#0A4785] dark:text-sky-400" />
+                                            <span>Ditinjau Dokter Hewan</span>
+                                        </div>
+                                        <div className="flex items-center gap-2 rounded-xl border border-slate-200/80 bg-white/90 px-3 py-2 text-[11px] font-semibold text-slate-700 dark:border-border dark:bg-secondary/60 dark:text-slate-200">
+                                            <Camera className="size-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                                            <span>Lampirkan s/d 4 Foto</span>
+                                        </div>
+                                        <div className="flex items-center gap-2 rounded-xl border border-slate-200/80 bg-white/90 px-3 py-2 text-[11px] font-semibold text-slate-700 dark:border-border dark:bg-secondary/60 dark:text-slate-200">
+                                            <Search className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                                            <span>Pantau via WhatsApp</span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div className="flex shrink-0 flex-col gap-2.5 sm:flex-row lg:flex-col">
+                                    <Button
+                                        type="button"
+                                        onClick={() => setFormExpanded(true)}
+                                        className="h-11 gap-2 rounded-xl bg-[#F59E0B] px-5 text-xs font-extrabold text-slate-900 shadow-sm transition hover:bg-amber-400"
+                                    >
+                                        <MessageSquarePlus className="size-4" />
+                                        Buat Pertanyaan Sekarang
+                                    </Button>
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        onClick={() => setActiveTab('track')}
+                                        className="h-10 gap-2 rounded-xl bg-white/90 px-4 text-xs font-semibold dark:bg-secondary"
+                                    >
+                                        <Search className="size-3.5" />
+                                        Lacak Jawaban (WA)
+                                    </Button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                )}
+
+                {activeTab === 'create' && formExpanded && (
+                    <div className="animate-in fade-in slide-in-from-top-2 space-y-5 duration-200">
+                        <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-slate-50/80 px-4 py-2.5 dark:border-border dark:bg-secondary/40">
+                            <span className="inline-flex items-center gap-2 text-xs font-bold text-[#0B3B68] dark:text-sky-300">
+                                <MessageSquarePlus className="size-4" />
+                                Formulir Pertanyaan Konsultasi Dokter Hewan
+                            </span>
+                            <button
+                                type="button"
+                                onClick={() => setFormExpanded(false)}
+                                className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-500 transition hover:bg-slate-200/70 hover:text-slate-800 dark:text-slate-300 dark:hover:bg-secondary"
+                            >
+                                <ChevronUp className="size-3.5" />
+                                Sembunyikan Form
+                            </button>
+                        </div>
                         {createdTicket && (
                             <div className="flex flex-col justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 sm:flex-row sm:items-center">
                                 <div className="flex items-start gap-3">

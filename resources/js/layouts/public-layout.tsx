@@ -15,7 +15,7 @@ import {
     PageTransitionShimmer,
     usePageTransitionLoading,
 } from '@/components/page-transition-shimmer';
-import { PwaInstallButton } from '@/components/pwa-install-button';
+import { PwaInstallNotification } from '@/components/pwa-install-notification';
 import { VisitorSurveyPopup } from '@/components/visitor-survey-popup';
 import { cn } from '@/lib/utils';
 import { dashboard, home, login } from '@/routes';
@@ -135,8 +135,6 @@ export default function PublicLayout({
 
                         <span className="mx-1.5 h-5 w-px bg-white/15" />
 
-                        <PwaInstallButton />
-
                         {auth.user ? (
                             <Link
                                 href={dashboard()}
@@ -196,7 +194,6 @@ export default function PublicLayout({
                                 );
                             })}
                             <div className="mt-1 space-y-2 border-t border-white/10 pt-2">
-                                <PwaInstallButton className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#F59E0B] px-3 py-2 text-xs font-bold text-slate-900" />
                                 {auth.user ? (
                                     <Link
                                         href={dashboard()}
@@ -329,6 +326,7 @@ export default function PublicLayout({
             </footer>
 
             <BackToTop />
+            <PwaInstallNotification />
             <VisitorSurveyPopup />
         </div>
     );
